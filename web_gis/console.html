@@ -243,6 +243,7 @@
       font-size: .74rem; font-weight: 600; white-space: nowrap;
     }
     .conn.bad { background: var(--red-dim); color: var(--red); }
+    .conn.degraded { background: var(--yellow-dim); color: var(--yellow); }
     .conn .dot { width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
     .conn.ok .dot { animation: blink 2s ease-in-out infinite; }
     @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
@@ -284,6 +285,54 @@
     }
     .sound-bar .sb-btn:hover { background: var(--bg-hover); }
     .sound-bar .sb-btn.primary { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+    .state-strip, .storm-strip {
+      flex: 0 0 auto; z-index: 36;
+      display: flex; align-items: center; justify-content: center;
+      gap: .55rem; flex-wrap: wrap;
+      padding: .36rem .75rem;
+      font-size: .78rem; line-height: 1.3;
+      border-bottom: 1px solid var(--line-strong);
+    }
+    .state-strip { background: var(--bg-2); color: var(--fg-0); }
+    .state-strip[data-state="offline"] { background: var(--red); color: #fff; border-bottom-color: rgba(0, 0, 0, .2); }
+    .state-strip[data-state="stale"] { background: var(--red-dim); color: var(--fg-0); border-bottom-color: var(--red); }
+    .state-strip[data-state="degraded"] { background: var(--yellow-dim); color: var(--fg-0); border-bottom-color: var(--yellow); }
+    .state-strip .st-ico { display: inline-flex; flex: 0 0 auto; }
+    .state-strip .st-title { font-weight: 800; }
+    .state-strip .st-countdown { font-family: var(--mono); font-size: .72rem; opacity: .9; }
+    .state-strip .st-retry {
+      padding: .2rem .55rem; border-radius: 7px; font-size: .72rem; font-weight: 700;
+      background: var(--bg-1); border: 1px solid var(--line-strong); color: var(--fg-0);
+    }
+    .state-strip[data-state="offline"] .st-retry { background: rgba(255, 255, 255, .18); border-color: rgba(255, 255, 255, .55); color: #fff; }
+    .state-strip .st-retry:hover { opacity: .92; }
+
+    .storm-strip {
+      background: var(--yellow-dim); color: var(--fg-0);
+      border-bottom: 1px solid var(--yellow);
+    }
+    .storm-strip .st-ico { display: inline-flex; color: var(--yellow); flex: 0 0 auto; }
+    .storm-strip .st-title { font-weight: 800; color: var(--yellow); }
+    .storm-strip .st-btn {
+      padding: .2rem .55rem; border-radius: 7px; font-size: .72rem; font-weight: 700;
+      background: var(--bg-1); border: 1px solid var(--line-strong); color: var(--fg-0);
+    }
+    .storm-strip .st-btn:hover { background: var(--bg-hover); }
+    .storm-strip .st-btn.primary { border-color: var(--yellow); color: var(--yellow); }
+
+    .chart-hours-seg button { padding: .16rem .42rem; font-size: .64rem; }
+    .chart-err {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .38rem;
+      background: color-mix(in srgb, var(--bg-2) 92%, transparent);
+      color: var(--fg-2); font-size: .76rem; border-radius: var(--radius);
+    }
+    .chart-err button {
+      padding: .22rem .65rem; border-radius: 7px; font-size: .72rem; font-weight: 700;
+      background: var(--bg-1); border: 1px solid var(--line-strong); color: var(--fg-0);
+    }
+    .chart-err button:hover { border-color: var(--accent); color: var(--accent); }
 
     /* ============================================================
        Settings popover
@@ -1063,7 +1112,7 @@
     </div>
 
     <div class="head-right">
-      <div class="conn ok" id="conn"><span class="dot"></span><span id="conn-txt">連線正常</span></div>
+      <div class="conn" id="conn" data-state="connecting"><span class="dot"></span><span id="conn-txt">連線中</span></div>
       <div class="clock">
         <div class="c-time" id="clock">--:--:--</div>
         <div class="c-sub" style="display:flex;align-items:center;justify-content:flex-end;gap:.35rem">
@@ -1145,6 +1194,24 @@
     <span class="sb-msg" id="sound-bar-msg">警報音效未開啟</span>
     <button type="button" class="sb-btn primary" id="btn-sound-enable">開啟音效</button>
     <button type="button" class="sb-btn" id="btn-sound-mute">本次保持靜音</button>
+  </div>
+
+  <!-- Connection state strip (replaces #offline-banner) -->
+  <div class="state-strip hidden" id="state-strip" role="status" aria-live="polite" aria-atomic="true">
+    <span class="st-ico" id="state-strip-ico" aria-hidden="true"></span>
+    <strong class="st-title" id="state-strip-title"></strong>
+    <span class="st-detail" id="state-strip-detail"></span>
+    <span class="st-countdown" id="state-strip-countdown" aria-hidden="true"></span>
+    <button type="button" class="st-retry" id="btn-retry-now">立即重試</button>
+  </div>
+
+  <!-- Yellow-alert storm aggregation strip -->
+  <div class="storm-strip hidden" id="storm-strip" role="group" aria-label="黃燈聚合通知">
+    <span class="st-ico" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert-diamond"/></svg></span>
+    <strong class="st-title" id="storm-title"></strong>
+    <span class="st-detail" id="storm-detail">已合併成一則，只響一次。紅燈仍會逐站通知。</span>
+    <button type="button" class="st-btn primary" id="storm-filter-btn">查看黃燈</button>
+    <button type="button" class="st-btn" id="storm-mute-btn">靜音黃燈 10 分鐘</button>
   </div>
 
   <!-- Mobile summary strip: keeps total count, last inference time and freshness legible on narrow screens. -->
@@ -1358,6 +1425,14 @@
     const FRESH_OK_SEC = 300;        // <= 5 min: fresh
     const FRESH_EXPIRED_SEC = 1800;  // > 30 min: expired (aligned with Prometheus DebrisFlowInferenceStale)
 
+    const FETCH_TIMEOUT_MS = 8000;
+    const BACKOFF_SECS = [5, 10, 20, 30];
+    const YELLOW_DEBOUNCE_MS = 10 * 60 * 1000;
+    const YELLOW_STORM_MS = 60 * 1000;
+    const YELLOW_STORM_THRESHOLD = 5;
+    const YELLOW_MUTE_MS = 10 * 60 * 1000;
+    const CHART_WINDOWS = [1.5, 6, 24];
+
     const MAP_BASES = ['emap', 'photo2', 'svg'];
 
     const DEFAULTS = {
@@ -1379,21 +1454,30 @@
     const S = {
       cams: [],                 // static camera metadata from cctv.json
       byName: new Map(),        // name -> metadata
-      status: {},               // raw camera_status.json
+      status: Object.create(null), // validated camera_status.json
       view: [],                 // derived per-camera view models, severity-sorted
       viewByName: new Map(),
       selected: null,
-      prevAlert: new Map(),     // name -> last alert level, for transition detection
+      prevAlert: new Map(),     // name -> last valid alert level, for transition detection
       prevLink: new Map(),
       events: [],               // event feed (server history + live transitions)
       acks: new Map(),          // name -> ack record from the server
-      failures: {},             // name -> {ts, event} latest fetch failure
+      failures: Object.create(null), // name -> {ts, event} latest fetch failure
       systemDown: false,        // detector presumed not running
       operator: readLS(LS + '.operator', ''),
-      series: new Map(),        // name -> [{t, prop, conf, alert}] from /api/metrics
+      series: new Map(),        // name -> active window MetricPoint[]
+      seriesState: new Map(),   // "name|hours" -> { state, points, error, seq }
+      chartHours: 24,
+      activeSeriesKey: null,
       kpiFilter: null,
-      lastGood: null,           // timestamp of last successful poll
+      lastGood: null,           // timestamp of last successful status poll
       pollFails: 0,
+      conn: { kind: 'online', detail: '', lastGood: null, retryAt: null },
+      srcStatus: {
+        status: { ok: true, err: null, rejected: 0, lastGood: null },
+        events: { ok: true, err: null, rejected: 0, lastGood: null },
+        acks: { ok: true, err: null, rejected: 0, lastGood: null }
+      },
       frame: { seq: [], idx: 0, playing: true },
       chartVis: Object.fromEntries(LABELS.map(l => [l, true])),
       showLabels: cfg.labels,
@@ -1403,6 +1487,23 @@
     const MAX_EVENTS = 200;
     const SOUND_MUTE_SS = 'dfm.soundMutedSession';
     let audioUnlocked = false;
+    let transitionsInitialized = false;
+    let pollInFlight = false;
+    let pollPromise = null;
+    let pollRetryAt = null;
+    let yellowMuteUntil = 0;
+    let yellowMuteTimer = null;
+    const yellowHistory = new Map(); // name -> number[] escalation timestamps within 10 min
+    const yellowStorm = {
+      entries: [],              // [{ cam, ts }] within 60s window
+      active: false,
+      startedAt: 0,
+      lastAt: 0,
+      cams: new Set(),
+      soundPlayed: false,
+      announced: false,
+      expireTimer: null
+    };
 
     function isSoundMutedSession() {
       try { return sessionStorage.getItem(SOUND_MUTE_SS) === '1'; } catch (e) { return false; }
@@ -1413,12 +1514,54 @@
         else sessionStorage.removeItem(SOUND_MUTE_SS);
       } catch (e) { }
     }
+    function isYellowMuted() {
+      return yellowMuteUntil > Date.now();
+    }
+    function fmtMmSs(ms) {
+      const total = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+    function muteYellow(ms = YELLOW_MUTE_MS) {
+      yellowMuteUntil = Date.now() + ms;
+      if (yellowMuteTimer) clearTimeout(yellowMuteTimer);
+      yellowMuteTimer = setTimeout(() => {
+        yellowMuteUntil = 0;
+        yellowMuteTimer = null;
+        renderSoundBar();
+        renderStormStrip();
+      }, ms);
+      renderSoundBar();
+      renderStormStrip();
+    }
+    function unmuteYellow() {
+      if (yellowMuteTimer) { clearTimeout(yellowMuteTimer); yellowMuteTimer = null; }
+      yellowMuteUntil = 0;
+      renderSoundBar();
+      renderStormStrip();
+    }
+    function isUnknownStatus(vm) {
+      return !!(vm && vm.raw && vm.alert === 'unknown');
+    }
+    function alertText(vm) {
+      return isUnknownStatus(vm) ? '狀態不明' : (ALERT_TW[vm.alert] || '無資料');
+    }
+    function alertBadgeText(vm) {
+      return isUnknownStatus(vm) ? '狀態不明' : (ALERT_BADGE_TW[vm.alert] || '無資料');
+    }
+    function isFaulty(vm) {
+      return vm.link === 'nodata' || vm.link === 'fail' || isUnknownStatus(vm);
+    }
     function isOfflineDisplay(vm) {
       return (vm.link === 'nodata' || vm.link === 'fail') && !(vm.alert === 'red' && !vm.cleared);
     }
     function lastAlertText(vm) {
-      const lv = ALERT_BADGE_TW[vm.alert] || vm.alert;
+      const lv = alertBadgeText(vm);
       return `最後燈號：${lv}，${vm.ageSec != null ? fmtAge(vm.ageSec) : '無時間紀錄'}`;
+    }
+    function formatHoursLabel(h) {
+      return h === 1.5 ? '1.5 小時' : `${h} 小時`;
     }
 
     let map;
@@ -1433,6 +1576,36 @@
     function writeLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
     function saveCfg() { writeLS(LS, cfg); }
     function $(sel, root) { return (root || document).querySelector(sel); }
+    function setText(node, text) {
+      if (!node) return;
+      const next = text == null ? '' : String(text);
+      if (node.textContent !== next) node.textContent = next;
+    }
+    function setAttr(node, name, value) {
+      if (!node) return;
+      if (value == null || value === false) {
+        if (node.hasAttribute(name)) node.removeAttribute(name);
+      } else {
+        const next = String(value);
+        if (node.getAttribute(name) !== next) node.setAttribute(name, next);
+      }
+    }
+    function setClass(node, cls) {
+      if (!node) return;
+      if (node.className !== cls) node.className = cls;
+    }
+    function safeUrl(u) {
+      if (typeof u !== 'string') return '';
+      const s = u.trim();
+      if (!s) return '';
+      try {
+        const parsed = new URL(s, location.href);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+        return s;
+      } catch (e) {
+        return '';
+      }
+    }
     function el(tag, cls, txt) {
       const n = document.createElement(tag);
       if (cls) n.className = cls;
@@ -1559,13 +1732,15 @@
 
     // Deterministic per-camera history so the trend chart has a shape without
     // shipping a metrics file for every demo station.
-    function demoSeries(name) {
+    function demoSeries(name, hours = 1.5) {
       const s = demoData.status[name];
       if (!s) return [];
       let seed = 0;
       for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
       const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
-      const pts = [], n = 180, step = 30000;
+      const spanMs = Math.max(0.5, hours) * 3600 * 1000;
+      const n = 180, step = Math.round(spanMs / n);
+      const pts = [];
       const start = Date.now() - n * step;
       for (let i = 0; i < n; i++) {
         const near = i / n;                       // ramp toward the current state
@@ -1588,7 +1763,7 @@
     function showDemoBanner() {
       const b = el('div', 'demo-banner');
       const repoLink = el('a', 'demo-repo-link', '原始碼');
-      repoLink.href = 'https://github.com/MaoChen-Yang/debris-flow-monitoring';
+      repoLink.href = safeUrl('https://github.com/MaoChen-Yang/debris-flow-monitoring');
       repoLink.target = '_blank';
       repoLink.rel = 'noopener';
       b.append(
@@ -1604,21 +1779,304 @@
     /* ==========================================================
        4. Data layer
        ========================================================== */
-    async function fetchJSON(paths) {
-      let lastErr;
-      for (const p of paths) {
-        try {
-          const r = await fetch(p + (p.includes('?') ? '&' : '?') + '_t=' + Date.now(), { cache: 'no-store' });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return await r.json();
-        } catch (e) { lastErr = e; }
+    /**
+     * @typedef {'red'|'yellow'|'green'|'unknown'} AlertLevel
+     *
+     * @typedef {Object} CameraStatus
+     * @property {AlertLevel} alert
+     * @property {string|null} timestamp
+     * @property {number} reportInterval
+     * @property {string|null} redSince
+     * @property {string|null} redHoldUntil
+     * @property {string} imageUrl
+     * @property {string} rawUrl
+     * @property {string[]} history
+     * @property {string[]} historyRaw
+     * @property {Object<string, number>} proportion
+     * @property {Object<string, number>} confidence
+     * @property {boolean} overlap_muddy_clear
+     * @property {string} yellowReason
+     * @property {string} redReason
+     *
+     * @typedef {Object} AckRecord
+     * @property {'ack'|'unack'|'clear_red'} action
+     * @property {string} by
+     * @property {string} reason
+     * @property {string} reasonText
+     * @property {string} eventKey
+     * @property {string|null} ts
+     * @property {string} camera
+     * @property {string} alert
+     * @property {string} alertTs
+     * @property {{annotated?: string, raw?: string}} [images]
+     *
+     * @typedef {Object} MetricPoint
+     * @property {number} t
+     * @property {AlertLevel} alert
+     * @property {Object<string, number>} prop
+     * @property {Object<string, number>} conf
+     *
+     * @typedef {Object} StationVM
+     * @property {string} name
+     * @property {{name:string, county:string, district:string, place:string, src:string, lon:number, lat:number}} meta
+     * @property {CameraStatus|null} raw
+     * @property {AlertLevel} alert
+     * @property {'live'|'slow'|'nodata'|'fail'} link
+     * @property {Date|null} ts
+     * @property {number|null} ageSec
+     * @property {string} reason
+     * @property {number} rank
+     * @property {Array<{annotated:string, raw:string, ts:Date|null, label:string, alert:AlertLevel}>} images
+     * @property {Object<string, number>} prop
+     * @property {Object<string, number>} conf
+     * @property {boolean} overlap
+     * @property {number} beat
+     * @property {Date|null} redSince
+     * @property {Date|null} holdUntil
+     * @property {number|null} redAgeSec
+     * @property {boolean} redLive
+     * @property {string} eventKey
+     * @property {AckRecord|null} ackRec
+     * @property {boolean} acked
+     * @property {boolean} cleared
+     * @property {boolean} feedFailing
+     * @property {boolean} abnormal
+     *
+     * @typedef {Object} ConnState
+     * @property {'online'|'degraded'|'offline'|'stale'} kind
+     * @property {string} detail
+     * @property {Date|null} lastGood
+     * @property {number|null} retryAt
+     */
+
+    const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+    function isPlainObj(x) {
+      return x !== null && typeof x === 'object' && !Array.isArray(x);
+    }
+    function parseAlertLevel(v) {
+      return (typeof v === 'string' && (v === 'red' || v === 'yellow' || v === 'green')) ? v : 'unknown';
+    }
+    function finiteOr0(v) {
+      const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+      return Number.isFinite(n) ? n : 0;
+    }
+    function clamp01(v) {
+      const n = finiteOr0(v);
+      return n < 0 ? 0 : (n > 1 ? 1 : n);
+    }
+    function cleanStr(v) {
+      return typeof v === 'string' ? v : '';
+    }
+    function cleanStrList(v) {
+      return Array.isArray(v) ? v.filter(item => typeof item === 'string') : [];
+    }
+    function cleanUnitMap(v) {
+      const out = Object.create(null);
+      if (!isPlainObj(v)) return out;
+      for (const [k, val] of Object.entries(v)) {
+        if (UNSAFE_KEYS.has(k)) continue;
+        out[k] = clamp01(val);
       }
-      throw lastErr;
+      return out;
+    }
+    function cleanTsStr(v) {
+      if (typeof v !== 'string') return null;
+      return parseTs(v) ? v : null;
+    }
+    function cleanIsoStr(v) {
+      if (typeof v !== 'string') return null;
+      const d = new Date(v);
+      return isNaN(d) ? null : v;
+    }
+
+    /**
+     * Validate raw camera_status payload. Throws if top-level is not a plain object.
+     * @param {unknown} x
+     * @returns {{data: Object<string, CameraStatus>, rejected: number}}
+     */
+    function parseStatusPayload(x) {
+      if (!isPlainObj(x)) throw new Error('Invalid status payload');
+      const data = Object.create(null);
+      let rejected = 0;
+      for (const [name, raw] of Object.entries(x)) {
+        if (!name || UNSAFE_KEYS.has(name) || !isPlainObj(raw)) {
+          rejected++;
+          continue;
+        }
+        const beatRaw = finiteOr0(raw.reportInterval);
+        data[name] = {
+          alert: parseAlertLevel(raw.alert),
+          timestamp: cleanTsStr(raw.timestamp),
+          reportInterval: beatRaw > 0 ? beatRaw : 0,
+          redSince: cleanTsStr(raw.redSince),
+          redHoldUntil: cleanTsStr(raw.redHoldUntil),
+          imageUrl: cleanStr(raw.imageUrl),
+          rawUrl: cleanStr(raw.rawUrl),
+          history: cleanStrList(raw.history),
+          historyRaw: cleanStrList(raw.historyRaw),
+          proportion: cleanUnitMap(raw.proportion),
+          confidence: cleanUnitMap(raw.confidence),
+          overlap_muddy_clear: raw.overlap_muddy_clear === true,
+          yellowReason: cleanStr(raw.yellowReason),
+          redReason: cleanStr(raw.redReason)
+        };
+      }
+      return { data, rejected };
+    }
+
+    /**
+     * Validate raw cctv.json array. Throws if top-level is not an array.
+     * @param {unknown} x
+     * @returns {{data: Array<{name:string, county:string, district:string, place:string, src:string, lon:number, lat:number}>, rejected: number}}
+     */
+    function parseCameras(x) {
+      if (!Array.isArray(x)) throw new Error('Invalid cameras payload');
+      const data = [];
+      let rejected = 0;
+      for (const c of x) {
+        if (!isPlainObj(c)) { rejected++; continue; }
+        const name = cleanStr(c['攝影機名稱']);
+        if (!name) { rejected++; continue; }
+        const lon = parseFloat(c['經度']);
+        const lat = parseFloat(c['緯度']);
+        data.push({
+          name,
+          county: cleanStr(c['縣市']),
+          district: cleanStr(c['行政區']),
+          place: cleanStr(c['架設或拍攝地點']),
+          src: safeUrl(cleanStr(c['影像連結網址'])),
+          lon: Number.isFinite(lon) ? lon : NaN,
+          lat: Number.isFinite(lat) ? lat : NaN
+        });
+      }
+      return { data, rejected };
+    }
+
+    /**
+     * Validate raw /api/events payload. Throws if top-level is not a plain object.
+     * @param {unknown} x
+     * @returns {{data: {events: Array<object>, failures: Object<string, {ts:string, event:string}>}, rejected: number}}
+     */
+    function parseEvents(x) {
+      if (!isPlainObj(x)) throw new Error('Invalid events payload');
+      let rejected = 0;
+      const events = [];
+      if (x.events !== undefined && !Array.isArray(x.events)) {
+        rejected++;
+      } else if (Array.isArray(x.events)) {
+        for (const e of x.events) {
+          if (!isPlainObj(e)) { rejected++; continue; }
+          const cam = cleanStr(e.camera);
+          const ts = cleanIsoStr(e.ts);
+          if (!cam || !ts) { rejected++; continue; }
+          events.push({
+            ts,
+            camera: cam,
+            prev: parseAlertLevel(e.prev),
+            curr: parseAlertLevel(e.curr),
+            yellowReason: cleanStr(e.yellowReason),
+            redReason: cleanStr(e.redReason)
+          });
+        }
+      }
+      const failures = Object.create(null);
+      if (x.failures !== undefined && !isPlainObj(x.failures)) {
+        rejected++;
+      } else if (isPlainObj(x.failures)) {
+        for (const [cam, info] of Object.entries(x.failures)) {
+          if (!cam || UNSAFE_KEYS.has(cam) || !isPlainObj(info)) { rejected++; continue; }
+          const ts = cleanIsoStr(info.ts);
+          if (!ts) { rejected++; continue; }
+          failures[cam] = { ts, event: cleanStr(info.event) };
+        }
+      }
+      return { data: { events, failures }, rejected };
+    }
+
+    /**
+     * Validate raw /api/acks payload. Throws if top-level or acks map is invalid.
+     * @param {unknown} x
+     * @returns {{data: Map<string, AckRecord>, rejected: number}}
+     */
+    function parseAcks(x) {
+      if (!isPlainObj(x) || !isPlainObj(x.acks)) throw new Error('Invalid acks payload');
+      const data = new Map();
+      let rejected = 0;
+      const validActions = new Set(['ack', 'unack', 'clear_red']);
+      for (const [cam, rec] of Object.entries(x.acks)) {
+        if (!cam || UNSAFE_KEYS.has(cam) || !isPlainObj(rec) || !validActions.has(rec.action)) {
+          rejected++;
+          continue;
+        }
+        data.set(cam, {
+          action: rec.action,
+          by: cleanStr(rec.by),
+          reason: cleanStr(rec.reason),
+          reasonText: cleanStr(rec.reasonText),
+          eventKey: cleanStr(rec.eventKey),
+          ts: cleanIsoStr(rec.ts),
+          camera: cleanStr(rec.camera) || cam,
+          alert: parseAlertLevel(rec.alert),
+          alertTs: cleanStr(rec.alertTs)
+        });
+      }
+      return { data, rejected };
+    }
+
+    /**
+     * Validate raw /api/metrics/<cam> payload. Throws if top-level is invalid.
+     * @param {unknown} x
+     * @returns {{data: MetricPoint[], rejected: number}}
+     */
+    function parseMetrics(x) {
+      if (!isPlainObj(x) || !Array.isArray(x.points)) throw new Error('Invalid metrics payload');
+      const data = [];
+      let rejected = 0;
+      for (const p of x.points) {
+        if (!isPlainObj(p)) { rejected++; continue; }
+        const d = typeof p.t === 'string' ? parseTs(p.t) : null;
+        if (!d) { rejected++; continue; }
+        data.push({
+          t: d.getTime(),
+          alert: parseAlertLevel(p.alert),
+          prop: cleanUnitMap(p.prop),
+          conf: cleanUnitMap(p.conf)
+        });
+      }
+      return { data, rejected };
+    }
+
+    async function fetchJSONWithTimeout(paths, timeoutMs = FETCH_TIMEOUT_MS) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      let lastErr;
+      try {
+        for (const p of paths) {
+          if (ctrl.signal.aborted) break;
+          try {
+            const url = p + (p.includes('?') ? '&' : '?') + '_t=' + Date.now();
+            const r = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return await r.json();
+          } catch (e) {
+            lastErr = e;
+            if (ctrl.signal.aborted) break;
+          }
+        }
+        throw lastErr || new Error('Request timeout');
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchJSON(paths, timeoutMs = FETCH_TIMEOUT_MS) {
+      return fetchJSONWithTimeout(paths, timeoutMs);
     }
 
     async function loadCameras() {
       if (DEMO) {
         demoData = await fetchJSON(['./demo/demo-data.json', 'demo/demo-data.json']);
+        S.byName = new Map();
         demoData.cameras.forEach(c => S.byName.set(c.name, {
           name: c.name, county: c.county, district: c.district,
           place: c.place, src: '', lon: c.lon, lat: c.lat
@@ -1627,66 +2085,221 @@
       }
       // Served at /web_gis/console.html with data at the root; the relative
       // fallback keeps the page usable behind a different mount point.
-      S.cams = await fetchJSON(['/cctv.json', '../cctv.json', 'cctv.json']);
-      S.cams.forEach(c => {
-        const m = {
-          name: c['攝影機名稱'],
-          county: c['縣市'] || '',
-          district: c['行政區'] || '',
-          place: c['架設或拍攝地點'] || '',
-          src: c['影像連結網址'] || '',
-          lon: parseFloat(c['經度']),
-          lat: parseFloat(c['緯度'])
-        };
-        S.byName.set(m.name, m);
-      });
+      const raw = await fetchJSON(['/cctv.json', '../cctv.json', 'cctv.json']);
+      const parsed = parseCameras(raw);
+      if (!parsed.data.length && parsed.rejected) throw new Error('No usable cameras');
+      S.cams = raw;
+      S.camsRejected = parsed.rejected;
+      S.byName = new Map();
+      parsed.data.forEach(m => S.byName.set(m.name, m));
     }
 
-    async function poll() {
-      if (DEMO) {
-        // No backend at all: recompute from offsets so the board keeps reading
-        // as live, and never touch /api/*.
-        const d = buildDemoStatus();
-        S.status = d.status;
-        S.failures = d.failures;
-        S.pollFails = 0;
-        S.lastGood = new Date();
-        if (!serverEventsLoaded) {
-          mergeServerEvents(demoData.events.map(e => ({
-            ts: new Date(Date.now() + e.offsetSec * 1000).toISOString(),
-            camera: e.camera, prev: e.prev, curr: e.curr,
-            yellowReason: e.yellowReason, redReason: e.redReason
-          })));
+    function computeConnState() {
+      const st = S.srcStatus.status;
+      const ev = S.srcStatus.events;
+      const ak = S.srcStatus.acks;
+
+      if (!st.ok) {
+        return {
+          kind: 'offline',
+          detail: S.lastGood
+            ? `畫面停在 ${fmtClock(S.lastGood)} 的資料，現場可能已變。`
+            : '還沒取得資料。',
+          lastGood: S.lastGood,
+          retryAt: pollRetryAt
+        };
+      }
+      if (S.systemDown) {
+        const ages = S.view.map(v => v.ageSec).filter(a => a != null);
+        const freshest = ages.length ? Math.min(...ages) : null;
+        const latestTs = S.view.map(v => v.ts).filter(Boolean).sort((a, b) => b - a)[0] || null;
+        return {
+          kind: 'stale',
+          detail: latestTs
+            ? `伺服器有回應，但偵測程式可能停了。最後一筆 ${fmtClock(latestTs)}。`
+            : '伺服器有回應，但偵測程式可能停了。尚未取得紀錄。',
+          staleMin: freshest != null ? Math.max(1, Math.floor(freshest / 60)) : null,
+          lastGood: S.lastGood,
+          retryAt: pollRetryAt
+        };
+      }
+      const ackFail = !ak.ok;
+      const evFail = !ev.ok;
+      const rejCount = st.rejected || 0;
+      if (S.camsRejected && !ackFail && !evFail && !rejCount) {
+        return {
+          kind: 'degraded', title: '測站清單不完整',
+          detail: `清單有 ${S.camsRejected} 筆格式不對，這些測站沒有顯示，也不會發出警報。`,
+          lastGood: S.lastGood, retryAt: pollRetryAt
+        };
+      }
+      if (ackFail || evFail || rejCount > 0) {
+        let title = '';
+        let detail = '';
+        if (ackFail && evFail) {
+          title = '處置紀錄與事件紀錄讀不到';
+          detail = `燈號正常更新，但別人剛做的確認、歷史事件和影像抓取失敗可能還沒顯示。`
+            + (ak.lastGood ? `最後成功 ${fmtClock(ak.lastGood)}。` : '');
+        } else if (ackFail) {
+          title = '處置紀錄讀不到';
+          detail = `燈號正常更新，但別人剛做的確認可能還沒顯示。`
+            + (ak.lastGood ? `最後成功 ${fmtClock(ak.lastGood)}。` : '尚未成功取得。');
+        } else if (evFail) {
+          title = '事件紀錄讀不到';
+          detail = '燈號正常更新，歷史事件和影像抓取失敗可能還沒顯示。';
+        } else {
+          title = '狀態資料格式異常';
+          detail = `燈號正常更新，但狀態資料有 ${rejCount} 筆格式異常已略過。`;
         }
-        derive();
-        renderAll();
-        return;
+        if ((ackFail || evFail) && rejCount > 0) {
+          detail += `另狀態資料有 ${rejCount} 筆格式異常已略過。`;
+        }
+        return { kind: 'degraded', title, detail, lastGood: S.lastGood, retryAt: pollRetryAt };
       }
-      try {
-        S.status = await fetchJSON(['/camera_status.json', '/api/status', '../camera_status.json']);
-        S.pollFails = 0;
-        S.lastGood = new Date();
-      } catch (e) {
-        S.pollFails = (S.pollFails || 0) + 1;
-        console.warn('poll failed', e);
+      return { kind: 'online', title: '', detail: '', lastGood: S.lastGood, retryAt: pollRetryAt };
+    }
+
+    function scheduleNextPoll(delayMs) {
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+      const d = Math.max(1000, delayMs);
+      pollRetryAt = Date.now() + d;
+      if (S.conn) S.conn.retryAt = pollRetryAt;
+      pollTimer = setTimeout(() => {
+        pollTimer = null;
+        poll();
+      }, d);
+      updateCountdownDisplay();
+    }
+
+    let bootRetry = null;
+    function retryNow() {
+      if (bootRetry) { bootRetry(); return; }
+      if (pollInFlight) return;
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+      poll();
+    }
+
+    function poll() {
+      if (pollInFlight) return pollPromise;
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+      pollInFlight = true;
+      updateCountdownDisplay();
+
+      pollPromise = (async () => {
+        try {
+          if (DEMO) {
+            const d = buildDemoStatus();
+            const parsed = parseStatusPayload(d.status);
+            S.status = parsed.data;
+            S.failures = d.failures;
+            S.pollFails = 0;
+            S.lastGood = new Date();
+            S.srcStatus.status = { ok: true, err: null, rejected: parsed.rejected, lastGood: S.lastGood };
+            S.srcStatus.events = { ok: true, err: null, rejected: 0, lastGood: S.lastGood };
+            S.srcStatus.acks = { ok: true, err: null, rejected: 0, lastGood: S.lastGood };
+            if (!serverEventsLoaded) {
+              mergeServerEvents(demoData.events.map(e => ({
+                ts: new Date(Date.now() + e.offsetSec * 1000).toISOString(),
+                camera: e.camera, prev: e.prev, curr: e.curr,
+                yellowReason: e.yellowReason, redReason: e.redReason
+              })));
+            }
+            S.conn = computeConnState();
+            derive();
+            S.conn = computeConnState();
+            renderAll();
+            return;
+          }
+
+          const [statusRes, eventsRes, acksRes] = await Promise.allSettled([
+            fetchJSONWithTimeout(['/camera_status.json', '/api/status', '../camera_status.json']).then(parseStatusPayload),
+            fetchJSONWithTimeout(['/api/events?limit=200']).then(parseEvents),
+            fetchJSONWithTimeout(['/api/acks']).then(parseAcks)
+          ]);
+
+          const nowDate = new Date();
+
+          if (statusRes.status === 'fulfilled') {
+            S.status = statusRes.value.data;
+            S.pollFails = 0;
+            S.lastGood = nowDate;
+            S.srcStatus.status = { ok: true, err: null, rejected: statusRes.value.rejected, lastGood: nowDate };
+          } else {
+            S.pollFails = (S.pollFails || 0) + 1;
+            S.srcStatus.status = {
+              ok: false,
+              err: statusRes.reason ? String(statusRes.reason.message || statusRes.reason) : 'fetch failed',
+              rejected: 0,
+              lastGood: S.lastGood
+            };
+          }
+
+          if (eventsRes.status === 'fulfilled') {
+            S.failures = eventsRes.value.data.failures;
+            mergeServerEvents(eventsRes.value.data.events);
+            S.srcStatus.events = { ok: true, err: null, rejected: eventsRes.value.rejected, lastGood: nowDate };
+          } else {
+            S.srcStatus.events = {
+              ok: false,
+              err: eventsRes.reason ? String(eventsRes.reason.message || eventsRes.reason) : 'fetch failed',
+              rejected: 0,
+              lastGood: S.srcStatus.events.lastGood
+            };
+          }
+
+          if (acksRes.status === 'fulfilled') {
+            S.acks = acksRes.value.data;
+            S.srcStatus.acks = { ok: true, err: null, rejected: acksRes.value.rejected, lastGood: nowDate };
+          } else {
+            S.srcStatus.acks = {
+              ok: false,
+              err: acksRes.reason ? String(acksRes.reason.message || acksRes.reason) : 'fetch failed',
+              rejected: 0,
+              lastGood: S.srcStatus.acks.lastGood
+            };
+          }
+
+          // Set offline before derive() so age calculation freezes at lastGood.
+          S.conn = computeConnState();
+          derive();
+          S.conn = computeConnState();
+          renderAll();
+          // Keep an open station's trend current without redrawing on every poll.
+          const trend = S.selected && S.seriesState.get(seriesKey(S.selected, S.chartHours));
+          if (S.srcStatus.status.ok && trend && trend.state === 'ok' && Date.now() - trend.at >= SERIES_TTL_MS) {
+            loadSeries(S.selected, S.chartHours);
+          }
+        } catch (e) {
+          S.pollFails = (S.pollFails || 0) + 1;
+          S.srcStatus.status = {
+            ok: false,
+            err: e ? String(e.message || e) : 'unexpected error',
+            rejected: 0,
+            lastGood: S.lastGood
+          };
+          S.conn = computeConnState();
+          try { renderConn(); } catch (_) { }
+        } finally {
+          pollInFlight = false;
+          const nextDelay = !S.srcStatus.status.ok
+            ? BACKOFF_SECS[Math.min(Math.max(0, S.pollFails - 1), BACKOFF_SECS.length - 1)] * 1000
+            : Math.max(2, cfg.pollSec) * 1000;
+          scheduleNextPoll(nextDelay);
+        }
+      })();
+      return pollPromise;
+    }
+
+    function trimEvents() {
+      // Drop the oldest non-red events first so red alerts survive floods.
+      while (S.events.length > MAX_EVENTS) {
+        let dropIdx = -1;
+        for (let i = S.events.length - 1; i >= 0; i--) {
+          if (S.events[i].level !== 'red') { dropIdx = i; break; }
+        }
+        if (dropIdx >= 0) S.events.splice(dropIdx, 1);
+        else S.events.pop();
       }
-
-      // Failure events and acknowledgements come from the server, so every
-      // viewer sees the same handled/unhandled picture. Neither is fatal: the
-      // board still works from camera_status.json alone if they fail.
-      try {
-        const ev = await fetchJSON(['/api/events?limit=200']);
-        S.failures = ev.failures || {};
-        mergeServerEvents(ev.events || []);
-      } catch (e) { /* history unavailable; live transitions still work */ }
-
-      try {
-        const a = await fetchJSON(['/api/acks']);
-        S.acks = new Map(Object.entries(a.acks || {}));
-      } catch (e) { /* keep the previous ack view */ }
-
-      derive();
-      renderAll();
     }
 
     // Server-side alert_change history is authoritative for anything that
@@ -1697,17 +2310,20 @@
       serverEventsLoaded = true;
       const seeded = list.map(e => {
         const reasonCode = e.redReason || e.yellowReason || '';
+        const prevLv = parseAlertLevel(e.prev);
+        const currLv = parseAlertLevel(e.curr);
         return {
           ts: new Date(e.ts),
           cam: e.camera,
-          level: e.curr === 'red' ? 'red' : e.curr === 'yellow' ? 'yellow' : 'green',
-          msg: `${ALERT_TW[e.prev] || e.prev} → ${ALERT_TW[e.curr] || e.curr}` +
+          level: currLv === 'red' ? 'red' : currLv === 'yellow' ? 'yellow' : currLv === 'green' ? 'green' : 'unknown',
+          msg: `${ALERT_TW[prevLv] || prevLv} → ${ALERT_TW[currLv] || currLv}` +
             (reasonCode ? `｜${formatReason(reasonCode)}` : ''),
           reasonCode,
           kind: 'alert', historic: true
         };
       }).filter(e => !isNaN(e.ts));
-      S.events = seeded.concat(S.events).slice(0, MAX_EVENTS);
+      S.events = seeded.concat(S.events);
+      trimEvents();
       feedRendered = '';
     }
 
@@ -1715,12 +2331,14 @@
     // in the two things the raw feed does not say: how old the reading is,
     // and whether an operator has already acknowledged it.
     function derive() {
-      const now = Date.now();
+      // While offline, freeze reference time at lastGood so stations keep their
+      // last known ages and lights instead of falsely flipping to no-data.
+      const now = (!S.srcStatus.status.ok && S.lastGood) ? S.lastGood.getTime() : Date.now();
       const out = [];
       let silent = 0;
 
       for (const [name, m] of S.byName) {
-        const s = S.status[name] || null;
+        const s = Object.prototype.hasOwnProperty.call(S.status, name) ? S.status[name] : null;
         const ts = s ? parseTs(s.timestamp) : null;
         const ageSec = ts ? (now - ts.getTime()) / 1000 : null;
 
@@ -1729,7 +2347,7 @@
         //    fault in one station's feed, and it names itself.
         // 2. Nothing has been written for this camera for a long time. That
         //    also catches the case the detector cannot report: itself dying.
-        const fail = S.failures[name];
+        const fail = Object.prototype.hasOwnProperty.call(S.failures, name) ? S.failures[name] : null;
         const failTs = fail ? new Date(fail.ts) : null;
         const feedFailing = !!(failTs && !isNaN(failTs) && (!ts || failTs > ts));
 
@@ -1744,7 +2362,7 @@
         if (link === 'nodata') silent++;
         if (feedFailing && link === 'live') link = 'fail';
 
-        const alert = (s && s.alert) || 'unknown';
+        const alert = s ? parseAlertLevel(s.alert) : 'unknown';
         const reason = s ? (s.redReason || s.yellowReason || '') : '';
 
         // --- Red alert timeline -----------------------------------------
@@ -1767,7 +2385,7 @@
 
         let rank;
         if (alert === 'red' && !cleared) rank = redLive ? 0 : 1;
-        else if (link === 'nodata' || link === 'fail') rank = 2;
+        else if (link === 'nodata' || link === 'fail' || (s && alert === 'unknown')) rank = 2;
         else if (alert === 'yellow') rank = 3;
         else if (link === 'slow') rank = 4;
         else rank = 5;
@@ -1807,46 +2425,106 @@
       const raws = [...(Array.isArray(s.historyRaw) ? s.historyRaw : [])];
       if (s.rawUrl && !raws.includes(s.rawUrl)) raws.push(s.rawUrl);
 
-      const uniq = [...new Set(ann.filter(Boolean))];
+      const uniq = [...new Set(ann.map(safeUrl).filter(Boolean))];
       return uniq.map((u, i) => {
         const info = parseImageName(u);
-        const raw = (raws.length === uniq.length && raws[i]) ? raws[i] : u.replace(/\.jpg$/i, '_raw.jpg');
-        return { annotated: u, raw, ts: info.ts, label: info.label, alert: info.alert };
+        const rawCandidate = (raws.length === uniq.length && raws[i]) ? raws[i] : u.replace(/\.jpg$/i, '_raw.jpg');
+        return { annotated: u, raw: safeUrl(rawCandidate), ts: info.ts, label: info.label, alert: info.alert };
       }).sort((a, b) => (a.ts && b.ts) ? a.ts - b.ts : 0);
     }
 
     // Real history, from the CSV the detector has been writing all along.
-    // Accumulating in the browser instead meant the trend chart reset on every
-    // refresh and could never show anything that happened before the page
-    // was opened — which is exactly when the interesting things happen.
-    const seriesPending = new Set();
-    async function loadSeries(name, force) {
+    // Cache key is "station|hours"; late replies never overwrite a newer selection.
+    let seriesReqSeq = 0;
+    const SERIES_TTL_MS = 60 * 1000;
+    function seriesKey(name, hours) {
+      return `${name}|${hours}`;
+    }
+    async function loadSeries(name, hours = S.chartHours, force = false) {
+      const h = CHART_WINDOWS.includes(+hours) ? +hours : 24;
+      const key = seriesKey(name, h);
+      S.activeSeriesKey = key;
+
       if (DEMO) {
-        S.series.set(name, demoSeries(name));
-        if (S.selected === name) {
+        const pts = demoSeries(name, h);
+        S.seriesState.set(key, { state: 'ok', points: pts, error: '', seq: ++seriesReqSeq });
+        if (S.selected === name && S.chartHours === h) {
+          S.series.set(name, pts);
           const vm = S.viewByName.get(name);
-          if (vm) drawChart(vm);
+          if (vm) { drawChart(vm); updateDetailSeriesCount(vm); }
         }
         return;
       }
-      if (seriesPending.has(name)) return;
-      if (!force && S.series.has(name)) return;
-      seriesPending.add(name);
-      try {
-        const d = await fetchJSON(['/api/metrics/' + encodeURIComponent(name) + '?hours=24']);
-        S.series.set(name, (d.points || []).map(p => ({
-          t: parseTs(p.t) ? parseTs(p.t).getTime() : 0,
-          prop: p.prop || {}, conf: p.conf || {}, alert: p.alert
-        })).filter(p => p.t));
-        if (S.selected === name) {
+
+      const prev = S.seriesState.get(key);
+      if (prev && prev.state === 'loading') return;
+      if (!force && prev && prev.state === 'ok' && Date.now() - prev.at < SERIES_TTL_MS) {
+        if (S.selected === name && S.chartHours === h) {
+          S.series.set(name, prev.points);
           const vm = S.viewByName.get(name);
-          if (vm) drawChart(vm);
+          if (vm) { drawChart(vm); updateDetailSeriesCount(vm); }
+        }
+        return;
+      }
+
+      const reqSeq = ++seriesReqSeq;
+      S.seriesState.set(key, { state: 'loading', points: prev ? prev.points : [], error: '', seq: reqSeq });
+      if (S.selected === name && S.chartHours === h) {
+        const vm = S.viewByName.get(name);
+        if (vm) drawChart(vm);
+      }
+
+      try {
+        const raw = await fetchJSONWithTimeout([`/api/metrics/${encodeURIComponent(name)}?hours=${encodeURIComponent(String(h))}`]);
+        const parsed = parseMetrics(raw);
+        const cur = S.seriesState.get(key);
+        if (!cur || reqSeq >= cur.seq) {
+          S.seriesState.set(key, { state: 'ok', points: parsed.data, error: '', seq: reqSeq, at: Date.now() });
+        }
+        if (S.selected === name && S.chartHours === h && S.activeSeriesKey === key) {
+          S.series.set(name, parsed.data);
+          const vm = S.viewByName.get(name);
+          if (vm) { drawChart(vm); updateDetailSeriesCount(vm); }
         }
       } catch (e) {
-        S.series.set(name, []);   // remember the miss so it is not retried every poll
-      } finally {
-        seriesPending.delete(name);
+        const cur = S.seriesState.get(key);
+        if (!cur || reqSeq >= cur.seq) {
+          S.seriesState.set(key, { state: 'error', points: [], error: String(e && e.message ? e.message : 'fetch failed'), seq: reqSeq });
+        }
+        if (S.selected === name && S.chartHours === h && S.activeSeriesKey === key) {
+          S.series.set(name, []);
+          const vm = S.viewByName.get(name);
+          if (vm) { drawChart(vm); updateDetailSeriesCount(vm); }
+        }
       }
+    }
+
+    function computeDetailSig(vm) {
+      const offlineDisp = isOfflineDisplay(vm);
+      const unknownDisp = !offlineDisp && isUnknownStatus(vm);
+      const sEntry = S.seriesState.get(seriesKey(vm.name, S.chartHours));
+      return [
+        vm.name, vm.alert, unknownDisp ? 'u' : '', vm.link, offlineDisp ? 'o' : '',
+        vm.redLive ? '1' : '0', vm.redSince ? vm.redSince.getTime() : '',
+        vm.holdUntil ? vm.holdUntil.getTime() : '', fmtAge(vm.ageSec), fmtAge(vm.redAgeSec),
+        vm.reason, vm.overlap ? '1' : '0',
+        vm.acked ? '1' : '0', vm.cleared ? '1' : '0',
+        vm.ackRec ? `${vm.ackRec.action}|${vm.ackRec.by}|${vm.ackRec.reason}|${vm.ackRec.reasonText}` : '',
+        cfg.raw ? 'r' : 'a', cfg.theme, vm.feedFailing ? '1' : '0', vm.beat,
+        vm.images.map(im => im.annotated + '|' + im.raw).join(','),
+        LABELS.map(l => `${vm.prop[l] || 0}:${vm.conf[l] || 0}`).join(','),
+        LABELS.map(l => S.chartVis[l] ? '1' : '0').join(''),
+        S.chartHours,
+        sEntry ? `${sEntry.state}|${sEntry.points.length}|${sEntry.seq}` : 'none'
+      ].join('\x01');
+    }
+
+    function updateDetailSeriesCount(vm) {
+      const cntEl = $('#d-kv-samples');
+      if (!cntEl || !vm) return;
+      const entry = S.seriesState.get(seriesKey(vm.name, S.chartHours));
+      setText(cntEl, String(entry ? entry.points.length : 0));
+      if (detailBuilt === vm.name) lastDetailSig = computeDetailSig(vm);
     }
 
     /* ==========================================================
@@ -1862,64 +2540,232 @@
       return `${vm.name}|${vm.alert}|${vm.eventKey || vm.alert}`;
     }
 
+    function resetStormTimer() {
+      if (yellowStorm.expireTimer) clearTimeout(yellowStorm.expireTimer);
+      yellowStorm.expireTimer = setTimeout(() => {
+        yellowStorm.active = false;
+        yellowStorm.cams.clear();
+        yellowStorm.soundPlayed = false;
+        yellowStorm.announced = false;
+        yellowStorm.expireTimer = null;
+        renderStormStrip();
+      }, YELLOW_STORM_MS);
+    }
+
+    function clearYellowToasts() {
+      let changed = false;
+      for (const [key, entry] of S.activeAlerts) {
+        if (entry.alert === 'yellow') {
+          S.activeAlerts.delete(key);
+          const tid = toastTimers.get(key);
+          if (tid != null) { clearTimeout(tid); toastTimers.delete(key); }
+          toastBtnCache.delete(key);
+          changed = true;
+        }
+      }
+      if (changed) renderToasts();
+    }
+
+    function renderStormStrip() {
+      const strip = $('#storm-strip');
+      if (!strip) return;
+      if (!yellowStorm.active) {
+        strip.classList.add('hidden');
+        return;
+      }
+      strip.classList.remove('hidden');
+      setText($('#storm-title'), `${yellowStorm.cams.size} 站在 1 分鐘內轉為黃燈`);
+      const muteBtn = $('#storm-mute-btn');
+      if (muteBtn) {
+        if (isYellowMuted()) {
+          setText(muteBtn, `恢復黃燈音效（剩 ${fmtMmSs(yellowMuteUntil - Date.now())}）`);
+        } else {
+          setText(muteBtn, '靜音黃燈 10 分鐘');
+        }
+      }
+    }
+
+    function announceStorm(count) {
+      const region = $('#live-yellow');
+      if (!region) return;
+      const msg = el('div', null, `${count} 站在 1 分鐘內轉為黃燈，已合併成一則通知。紅燈仍會逐站通知。`);
+      msg.dataset.key = 'yellow-storm';
+      region.appendChild(msg);
+      while (region.children.length > 20) region.removeChild(region.firstChild);
+    }
+
+    function recordYellowJump(cam, now) {
+      const prev = yellowHistory.get(cam) || [];
+      const pruned = prev.filter(t => now - t <= YELLOW_DEBOUNCE_MS);
+      pruned.push(now);
+      yellowHistory.set(cam, pruned);
+      return pruned.length;
+    }
+
+    function yellowJumpCount(cam, now) {
+      return (yellowHistory.get(cam) || []).filter(t => now - t <= YELLOW_DEBOUNCE_MS).length;
+    }
+
+    function mergeDebouncedYellowEvent(cam, count, reason, now) {
+      const suffix = `（10 分鐘內第 ${count} 次）`;
+      const baseMsg = `${ALERT_TW.green} → ${ALERT_TW.yellow}` + (reason ? `｜${formatReason(reason)}` : '') + suffix;
+      const existing = S.events.find(e => e.kind === 'alert' && e.cam === cam && e.level === 'yellow' && !e.historic && (now - e.ts.getTime()) <= YELLOW_DEBOUNCE_MS);
+      if (existing) {
+        existing.ts = new Date(now);
+        existing.msg = baseMsg;
+        existing.reasonCode = reason || '';
+        existing.repeatCount = count;
+        S.events.splice(S.events.indexOf(existing), 1);
+        S.events.unshift(existing);
+        feedRendered = '';
+        return true;
+      }
+      addEvent({
+        ts: new Date(now), cam, level: 'yellow',
+        msg: baseMsg,
+        reasonCode: reason || '',
+        kind: 'alert',
+        repeatCount: count
+      });
+      return true;
+    }
+
     function detectTransitions(view) {
-      const first = S.prevAlert.size === 0;
-      let escalations = [];
+      const first = !transitionsInitialized;
+      const now = Date.now();
+      const redEscalations = [];
+      const yellowEscalations = [];
 
       for (const vm of view) {
-        const pa = S.prevAlert.get(vm.name);
+        // A station with no valid reading yet counts as 'unknown', so its first
+        // red still raises an alert instead of being mistaken for page load.
+        const pa = S.prevAlert.get(vm.name) || 'unknown';
         const pl = S.prevLink.get(vm.name);
+        const isValidAlert = vm.alert === 'red' || vm.alert === 'yellow' || vm.alert === 'green';
 
-        if (!first && pa && pa !== vm.alert) {
+        // Unknown never triggers upgrade/downgrade and preserves last valid prevAlert.
+        if (!first && isValidAlert && pa !== vm.alert) {
           const up = (SEV[vm.alert] || 0) > (SEV[pa] || 0);
-          addEvent({
-            ts: new Date(), cam: vm.name, level: vm.alert,
-            msg: `${ALERT_TW[pa] || pa} → ${ALERT_TW[vm.alert] || vm.alert}` +
-              (vm.reason ? `｜${formatReason(vm.reason)}` : ''),
-            reasonCode: vm.reason || '',
-            kind: 'alert'
-          });
-          // A fresh escalation carries a new eventKey, so any previous
-          // acknowledgement stops applying on its own — nothing to clear.
-          if (up && (vm.alert === 'red' || vm.alert === 'yellow')) escalations.push(vm);
+          if (up && vm.alert === 'yellow') {
+            const count = recordYellowJump(vm.name, now);
+            if (count >= 3) {
+              mergeDebouncedYellowEvent(vm.name, count, vm.reason, now);
+            } else {
+              addEvent({
+                ts: new Date(now), cam: vm.name, level: vm.alert,
+                msg: `${ALERT_TW[pa] || pa} → ${ALERT_TW[vm.alert] || vm.alert}` +
+                  (vm.reason ? `｜${formatReason(vm.reason)}` : ''),
+                reasonCode: vm.reason || '',
+                kind: 'alert'
+              });
+              yellowEscalations.push(vm);
+            }
+          } else if (!(pa === 'yellow' && vm.alert === 'green' && yellowJumpCount(vm.name, now) >= 3)) {
+            addEvent({
+              ts: new Date(now), cam: vm.name, level: vm.alert,
+              msg: `${ALERT_TW[pa] || pa} → ${ALERT_TW[vm.alert] || vm.alert}` +
+                (vm.reason ? `｜${formatReason(vm.reason)}` : ''),
+              reasonCode: vm.reason || '',
+              kind: 'alert'
+            });
+            if (up && vm.alert === 'red') redEscalations.push(vm);
+          }
         }
 
         // Suppressed while the detector is down: that is one fault, already
         // reported once, not sixty-three separate feed outages.
         if (!first && !S.systemDown && pl && pl !== vm.link && (pl === 'live' || vm.link === 'live')) {
           addEvent({
-            ts: new Date(), cam: vm.name, level: vm.link === 'live' ? 'green' : 'gray',
+            ts: new Date(now), cam: vm.name, level: vm.link === 'live' ? 'green' : 'gray',
             msg: vm.link === 'live' ? '影像回報恢復' : `影像中斷（${LINK_TW[vm.link]}）`,
             kind: 'link'
           });
         }
 
-        S.prevAlert.set(vm.name, vm.alert);
+        if (isValidAlert) S.prevAlert.set(vm.name, vm.alert);
         S.prevLink.set(vm.name, vm.link);
       }
 
-      if (escalations.length) {
-        const fresh = [];
-        const now = Date.now();
-        for (const vm of escalations) {
-          const key = alertToastKey(vm);
-          if (S.activeAlerts.has(key)) continue;
-          const entry = {
-            key,
-            cam: vm.name,
-            alert: vm.alert,
-            eventKey: vm.eventKey,
-            reason: vm.reason || '',
-            county: vm.meta.county || '',
-            district: vm.meta.district || '',
-            ts: now,
-            preAcked: vm.acked,
-            expiresAt: vm.alert === 'red' ? null : now + YELLOW_TOAST_MS
-          };
-          S.activeAlerts.set(key, entry);
-          fresh.push(entry);
-          announceAlert(entry);
-          if (entry.expiresAt != null) {
+      // Only real data sets the baseline; a failed first poll must not.
+      if (S.srcStatus.status.ok) transitionsInitialized = true;
+
+      // Red alerts: ALWAYS individual, immediate, never aggregated, never muted by yellow mute.
+      const freshReds = [];
+      for (const vm of redEscalations) {
+        const key = alertToastKey(vm);
+        if (S.activeAlerts.has(key)) continue;
+        const entry = {
+          key,
+          cam: vm.name,
+          alert: 'red',
+          eventKey: vm.eventKey,
+          reason: vm.reason || '',
+          county: vm.meta.county || '',
+          district: vm.meta.district || '',
+          ts: now,
+          preAcked: vm.acked,
+          expiresAt: null
+        };
+        S.activeAlerts.set(key, entry);
+        freshReds.push(entry);
+        announceAlert(entry);
+      }
+      if (freshReds.length) {
+        alarm('red');
+        notify(freshReds.map(e => S.viewByName.get(e.cam)).filter(Boolean), 'red');
+      }
+
+      // Yellow alerts: immediate on 1st/2nd; aggregate when >=5 distinct stations within 60s.
+      let freshYellows = [];
+      if (yellowEscalations.length) {
+        yellowStorm.entries = yellowStorm.entries.filter(e => now - e.ts <= YELLOW_STORM_MS);
+        for (const vm of yellowEscalations) {
+          yellowStorm.entries.push({ cam: vm.name, ts: now });
+        }
+        const distinct = new Set(yellowStorm.entries.map(e => e.cam));
+        if (!yellowStorm.active && distinct.size >= YELLOW_STORM_THRESHOLD) {
+          yellowStorm.active = true;
+          yellowStorm.startedAt = now;
+          yellowStorm.lastAt = now;
+          yellowStorm.cams = new Set(distinct);
+          yellowStorm.soundPlayed = false;
+          yellowStorm.announced = false;
+          clearYellowToasts();
+          resetStormTimer();
+          if (!yellowStorm.announced) {
+            yellowStorm.announced = true;
+            announceStorm(yellowStorm.cams.size);
+          }
+          if (!yellowStorm.soundPlayed) {
+            yellowStorm.soundPlayed = true;
+            if (!freshReds.length) alarm('yellow');
+            notify([...yellowStorm.cams].map(c => S.viewByName.get(c)).filter(Boolean), 'yellow');
+          }
+          renderStormStrip();
+        } else if (yellowStorm.active) {
+          for (const vm of yellowEscalations) yellowStorm.cams.add(vm.name);
+          yellowStorm.lastAt = now;
+          resetStormTimer();
+          renderStormStrip();
+        } else {
+          for (const vm of yellowEscalations) {
+            const key = alertToastKey(vm);
+            if (S.activeAlerts.has(key)) continue;
+            const entry = {
+              key,
+              cam: vm.name,
+              alert: 'yellow',
+              eventKey: vm.eventKey,
+              reason: vm.reason || '',
+              county: vm.meta.county || '',
+              district: vm.meta.district || '',
+              ts: now,
+              preAcked: vm.acked,
+              expiresAt: now + YELLOW_TOAST_MS
+            };
+            S.activeAlerts.set(key, entry);
+            freshYellows.push(entry);
+            announceAlert(entry);
             const tid = setTimeout(() => {
               toastTimers.delete(key);
               S.activeAlerts.delete(key);
@@ -1928,14 +2774,14 @@
             }, YELLOW_TOAST_MS);
             toastTimers.set(key, tid);
           }
-        }
-        if (fresh.length) {
-          const worst = fresh.some(v => v.alert === 'red') ? 'red' : 'yellow';
-          alarm(worst);
-          renderToasts();
-          notify(fresh.map(e => S.viewByName.get(e.cam)).filter(Boolean), worst);
+          if (freshYellows.length) {
+            if (!freshReds.length) alarm('yellow');
+            notify(freshYellows.map(e => S.viewByName.get(e.cam)).filter(Boolean), 'yellow');
+          }
         }
       }
+
+      if (freshReds.length || freshYellows.length) renderToasts();
       reconcileActiveAlerts();
     }
 
@@ -1945,9 +2791,10 @@
       for (const [key, entry] of S.activeAlerts) {
         const vm = S.viewByName.get(entry.cam);
         const expired = entry.expiresAt != null && now >= entry.expiresAt;
+        // Going to unknown is NOT treated as resolution: keep red/yellow toast alive.
         const resolved = !vm
-          || (entry.alert === 'red' && (vm.alert !== 'red' || vm.acked || vm.cleared))
-          || (entry.alert === 'yellow' && (vm.alert !== 'yellow' || (vm.acked && !entry.preAcked)));
+          || (entry.alert === 'red' && (vm.acked || vm.cleared || (vm.alert !== 'red' && vm.alert !== 'unknown')))
+          || (entry.alert === 'yellow' && ((vm.acked && !entry.preAcked) || (vm.alert !== 'yellow' && vm.alert !== 'unknown')));
         if (expired || resolved) {
           S.activeAlerts.delete(key);
           const tid = toastTimers.get(key);
@@ -1956,7 +2803,7 @@
           changed = true;
         }
       }
-      if (changed || S.activeAlerts.size > 0) renderToasts();
+      if (changed) renderToasts();
     }
 
     function announceAlert(entry) {
@@ -2082,7 +2929,7 @@
 
     function addEvent(ev) {
       S.events.unshift(ev);
-      if (S.events.length > MAX_EVENTS) S.events.length = MAX_EVENTS;
+      trimEvents();
     }
 
     function ensureAudioCtx() {
@@ -2117,6 +2964,7 @@
     // Synthesised so the board needs no audio asset and works offline.
     function alarm(level) {
       if (!cfg.sound) return;
+      if (level === 'yellow' && isYellowMuted()) return;
       try {
         const ctx = ensureAudioCtx();
         if (!ctx) return;
@@ -2150,9 +2998,19 @@
       if (!bar) return;
 
       const mutedSession = isSoundMutedSession();
-      const showMutedLbl = !DEMO && !cfg.sound && mutedSession;
-      if (mutedLbl) mutedLbl.classList.toggle('hidden', !showMutedLbl);
-      if (btnSound) btnSound.classList.toggle('muted-labeled', showMutedLbl);
+      const yMuted = isYellowMuted();
+      const showMutedLbl = !DEMO && ((!cfg.sound && mutedSession) || (cfg.sound && yMuted));
+      if (mutedLbl) {
+        mutedLbl.classList.toggle('hidden', !showMutedLbl);
+        if (!cfg.sound && mutedSession) setText(mutedLbl, '靜音');
+        else if (cfg.sound && yMuted) setText(mutedLbl, `黃燈 ${fmtMmSs(yellowMuteUntil - Date.now())}`);
+      }
+      if (btnSound) {
+        btnSound.classList.toggle('muted-labeled', showMutedLbl);
+        setAttr(btnSound, 'title', (cfg.sound && yMuted)
+          ? `黃燈靜音中（剩 ${fmtMmSs(yellowMuteUntil - Date.now())}，紅燈仍會響）`
+          : '警報音效 (M)');
+      }
 
       if (DEMO) {
         bar.classList.add('hidden');
@@ -2163,8 +3021,8 @@
         if (mutedSession) {
           bar.classList.add('hidden');
         } else {
-          msg.textContent = '警報音效未開啟';
-          btnEnable.textContent = '開啟音效';
+          setText(msg, '警報音效未開啟');
+          setText(btnEnable, '開啟音效');
           btnMute.classList.remove('hidden');
           bar.classList.remove('hidden');
         }
@@ -2175,8 +3033,13 @@
       // until a user gesture unlocks AudioContext.
       const unlocked = audioUnlocked || (audioCtx && audioCtx.state === 'running');
       if (!unlocked) {
-        msg.textContent = '音效已設定開啟，但瀏覽器尚未啟用音訊';
-        btnEnable.textContent = '點一下啟用音效';
+        setText(msg, '音效已設定開啟，但瀏覽器尚未啟用音訊');
+        setText(btnEnable, '點一下啟用音效');
+        btnMute.classList.add('hidden');
+        bar.classList.remove('hidden');
+      } else if (yMuted) {
+        setText(msg, `黃燈音效已靜音（剩 ${fmtMmSs(yellowMuteUntil - Date.now())}，紅燈仍會響）`);
+        setText(btnEnable, '恢復黃燈音效');
         btnMute.classList.add('hidden');
         bar.classList.remove('hidden');
       } else {
@@ -2187,7 +3050,7 @@
     function notify(list, worst) {
       if (!cfg.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
       const title = worst === 'red' ? `土石流警報 ${list.length} 站` : `黃燈警示 ${list.length} 站`;
-      try { new Notification(title, { body: list.slice(0, 5).map(v => v.name).join('、'), tag: 'dfm-alert' }); } catch (e) { }
+      try { new Notification(title, { body: list.slice(0, 5).map(v => v.name).join('、'), tag: 'dfm-alert-' + worst, renotify: true }); } catch (e) { }
     }
 
     /* ==========================================================
@@ -2725,17 +3588,43 @@
       return zoom >= 12;
     }
 
+    let lastMapLeafletSig = '';
+    let lastMapSvgSig = '';
+    function computeMapSig(engine, zoom) {
+      const parts = [engine, cfg.theme, S.showLabels ? '1' : '0', S.selected || '', String(zoom)];
+      for (const vm of S.view) {
+        const m = vm.meta;
+        parts.push(
+          vm.name,
+          m && !isNaN(m.lon) ? m.lon : '',
+          m && !isNaN(m.lat) ? m.lat : '',
+          vm.alert,
+          isUnknownStatus(vm) ? 'u' : '',
+          vm.link,
+          vm.redLive ? '1' : '0',
+          vm.acked ? '1' : '0',
+          vm.cleared ? '1' : '0',
+          isOfflineDisplay(vm) ? lastAlertText(vm) : formatClasses(vm)
+        );
+      }
+      return parts.join('\x01');
+    }
+
     function updateMapLeaflet() {
       const lmap = mapState.lmap;
       if (!lmap || !mapState.stationLayer || !mapState.labelLayer) return;
+
+      const zoom = lmap.getZoom();
+      const sig = computeMapSig('leaflet', zoom);
+      if (sig === lastMapLeafletSig) return;
+      lastMapLeafletSig = sig;
 
       mapState.stationLayer.clearLayers();
       mapState.labelLayer.clearLayers();
 
       const colors = { red: '#ef4444', yellow: '#f59e0b', green: '#22c55e', unknown: '#94a3b8' };
-      const zoom = lmap.getZoom();
       const ordered = S.view.slice().sort((a, b) => {
-        const score = v => (S.selected === v.name ? 5 : v.alert === 'red' ? 4 : v.alert === 'yellow' ? 3 : (v.link === 'nodata' || v.link === 'fail') ? 2 : 1);
+        const score = v => (S.selected === v.name ? 5 : v.alert === 'red' ? 4 : v.alert === 'yellow' ? 3 : (v.link === 'nodata' || v.link === 'fail' || isUnknownStatus(v)) ? 2 : 1);
         return score(a) - score(b);
       });
 
@@ -2768,12 +3657,12 @@
           fillOpacity: 0.94,
           color: selected ? '#38bdf8' : '#0f172a',
           weight: selected ? 3.5 : 1.8,
-          dashArray: dead ? '3, 2' : null
+          dashArray: (dead || isUnknownStatus(vm)) ? '3, 2' : null
         });
         const tipText = offlineDisp
           ? `${vm.name}｜${LINK_TW[vm.link]}（${lastAlertText(vm)}）`
-          : `${vm.name}｜${ALERT_TW[vm.alert]}${dead ? `（${LINK_TW[vm.link]}）` : ''}｜${formatClasses(vm)}`;
-        marker.bindTooltip(tipText, {
+          : `${vm.name}｜${alertText(vm)}${dead ? `（${LINK_TW[vm.link]}）` : ''}｜${formatClasses(vm)}`;
+        marker.bindTooltip(() => el('span', null, tipText), {
           direction: 'top',
           offset: [0, -(radius + 2)]
         });
@@ -2888,6 +3777,10 @@
 
     function updateMapSvg() {
       if (!mapState.gMarkers) return;
+      const sig = computeMapSig('svg', `${mapState.zoom.toFixed(4)}|${mapState.cx.toFixed(2)}|${mapState.cy.toFixed(2)}|${mapState.width}|${mapState.height}`);
+      if (sig === lastMapSvgSig) return;
+      lastMapSvgSig = sig;
+
       const g = mapState.gMarkers;
       g.textContent = '';
       mapState.markerEls.clear();
@@ -2896,7 +3789,7 @@
       const colors = { red: '#ff6b6d', yellow: '#fbbf24', green: '#4ade80', unknown: '#9aa8bc' };
       const dark = cfg.theme === 'dark';
       const ordered = S.view.slice().sort((a, b) => {
-        const score = v => (S.selected === v.name ? 5 : v.alert === 'red' ? 4 : v.alert === 'yellow' ? 3 : (v.link === 'nodata' || v.link === 'fail') ? 2 : 1);
+        const score = v => (S.selected === v.name ? 5 : v.alert === 'red' ? 4 : v.alert === 'yellow' ? 3 : (v.link === 'nodata' || v.link === 'fail' || isUnknownStatus(v)) ? 2 : 1);
         return score(a) - score(b);
       });
 
@@ -2907,16 +3800,16 @@
         const dead = vm.link === 'nodata' || vm.link === 'fail';
         const offlineDisp = isOfflineDisplay(vm);
         const selected = S.selected === vm.name;
-        const priority = selected ? 5 : vm.alert === 'red' ? 4 : vm.alert === 'yellow' ? 3 : dead ? 2 : 1;
+        const priority = selected ? 5 : vm.alert === 'red' ? 4 : vm.alert === 'yellow' ? 3 : (dead || isUnknownStatus(vm)) ? 2 : 1;
         const fill = offlineDisp ? colors.unknown : (colors[vm.alert] || colors.unknown);
-        const rBase = vm.alert === 'red' ? 9 : vm.alert === 'yellow' ? 7.5 : dead ? 6.5 : 5.5;
+        const rBase = vm.alert === 'red' ? 9 : vm.alert === 'yellow' ? 7.5 : (dead || isUnknownStatus(vm)) ? 6.5 : 5.5;
         const r = rBase / Math.pow(mapState.zoom, 0.35);
 
         const grp = svgEl('g', { class: 'map-marker', transform: `translate(${x.toFixed(2)},${y.toFixed(2)})` });
         const title = svgEl('title');
         title.textContent = offlineDisp
           ? `${vm.name}｜${LINK_TW[vm.link]}（${lastAlertText(vm)}）`
-          : `${vm.name}｜${ALERT_TW[vm.alert]}${dead ? `（${LINK_TW[vm.link]}）` : ''}｜${formatClasses(vm)}`;
+          : `${vm.name}｜${alertText(vm)}${dead ? `（${LINK_TW[vm.link]}）` : ''}｜${formatClasses(vm)}`;
         grp.appendChild(title);
 
         const pulses = [];
@@ -2935,7 +3828,7 @@
           'stroke-width': selected ? 3 : 1.5,
           'vector-effect': 'non-scaling-stroke'
         });
-        if (dead) c.setAttribute('stroke-dasharray', '3,2');
+        if (dead || isUnknownStatus(vm)) c.setAttribute('stroke-dasharray', '3,2');
         grp.appendChild(c);
 
         const shortName = vm.name.length > 9 ? vm.name.slice(0, 9) + '…' : vm.name;
@@ -3031,48 +3924,74 @@
     }
 
     function renderKpis() {
-      // A camera that stopped reporting is not "normal", whatever its last
-      // light said — it is counted as a fault so a dead feed can never sit
-      // quietly inside the green total.
+      // A camera that stopped reporting or has an unknown status is never
+      // "normal" — it is counted as a fault so it cannot sit inside green.
       const c = { red: 0, held: 0, yellow: 0, fault: 0, green: 0 };
       for (const v of S.view) {
         if (v.alert === 'red' && !v.cleared) { c.red++; if (!v.redLive) c.held++; }
-        else if (v.link === 'nodata' || v.link === 'fail') c.fault++;
+        else if (isFaulty(v)) c.fault++;
         else if (v.alert === 'yellow') c.yellow++;
-        else c.green++;
+        else if (v.alert === 'green') c.green++;
+        else c.fault++;
       }
-      $('#kpi-total').textContent = S.view.length;
-      if ($('#m-total')) $('#m-total').textContent = S.view.length;
-      $('#kpi-red').textContent = c.red;
-      $('#kpi-yellow').textContent = c.yellow;
-      $('#kpi-offline').textContent = c.fault;
-      $('#kpi-green').textContent = c.green;
+      setText($('#kpi-total'), S.view.length);
+      setText($('#m-total'), S.view.length);
+      setText($('#kpi-red'), c.red);
+      setText($('#kpi-yellow'), c.yellow);
+      setText($('#kpi-offline'), c.fault);
+      setText($('#kpi-green'), c.green);
 
       // "紅燈 7（鎖定 5）" — the held ones are still a warning state, but they
       // are not five debris flows happening right now.
       const sub = $('#kpi-red-sub');
       if (sub) {
-        sub.textContent = c.held ? `鎖定 ${c.held}` : '';
-        sub.classList.toggle('hidden', !c.held);
+        setText(sub, c.held ? `鎖定 ${c.held}` : '');
+        const shouldHide = !c.held;
+        if (sub.classList.contains('hidden') !== shouldHide) sub.classList.toggle('hidden', shouldHide);
       }
 
       // Only an unacknowledged, currently-live red makes the counter pulse.
       const redPill = document.querySelector('.kpi.red');
-      redPill.dataset.hot = S.view.some(v => v.alert === 'red' && v.redLive && !v.acked && !v.cleared) ? '1' : '0';
+      setAttr(redPill, 'data-hot', S.view.some(v => v.alert === 'red' && v.redLive && !v.acked && !v.cleared) ? '1' : '0');
       // The demo marker has to survive every re-render: the tab title is what
       // a bookmark and a shared-link preview show.
-      document.title = (DEMO ? '【展示版】' : '')
+      const nextTitle = (DEMO ? '【展示版】' : '')
         + (c.red ? `紅燈 ${c.red}｜` : c.yellow ? `黃燈 ${c.yellow}｜` : '')
         + '土石流監測值班台';
+      if (document.title !== nextTitle) document.title = nextTitle;
+    }
+
+    let lastStateStripKey = '';
+    let lastStateStripKind = '';
+    function updateCountdownDisplay() {
+      const cdEl = $('#state-strip-countdown');
+      if (!cdEl) return;
+      const strip = $('#state-strip');
+      if (!strip || strip.classList.contains('hidden')) return;
+      if (pollInFlight) {
+        setText(cdEl, '重試中…');
+      } else if (pollRetryAt != null) {
+        const secs = Math.max(0, Math.ceil((pollRetryAt - Date.now()) / 1000));
+        setText(cdEl, `${secs} 秒後重試`);
+      } else {
+        setText(cdEl, '');
+      }
     }
 
     function renderConn() {
       const conn = $('#conn'), txt = $('#conn-txt');
-      const fails = S.pollFails || 0;
-      const bad = fails > 0 || S.systemDown;
-      conn.className = 'conn ' + (bad ? 'bad' : 'ok');
-      txt.textContent = fails ? `連線中斷（重試 ${fails}）`
-        : S.systemDown ? '偵測程式未運行' : '連線正常';
+      const state = S.conn || computeConnState();
+      const kind = state.kind || 'online';
+      const connClass = kind === 'online' ? 'conn ok'
+        : kind === 'degraded' ? 'conn degraded'
+          : 'conn bad';
+      const connLabel = kind === 'offline' ? '連線中斷'
+        : kind === 'stale' ? '資料過期'
+          : kind === 'degraded' ? '部分異常'
+            : '連線正常';
+      setClass(conn, connClass);
+      setAttr(conn, 'data-state', kind);
+      setText(txt, connLabel);
 
       const ages = S.view.map(v => v.ageSec).filter(a => a != null);
       const freshest = ages.length ? Math.min(...ages) : null;
@@ -3089,43 +4008,67 @@
       }
 
       const fPill = $('#freshness');
-      if (fPill) { fPill.className = 'fresh-pill ' + freshCls; fPill.textContent = freshTxt; }
+      if (fPill) { setClass(fPill, 'fresh-pill ' + freshCls); setText(fPill, freshTxt); }
       const infEl = $('#last-inf-time');
-      if (infEl) { infEl.textContent = infLabel; infEl.title = latestTs ? '最後推論時間：' + fmtFullTs(latestTs) : '尚無推論時間'; }
-      $('#data-age').textContent = ageLabel;
+      if (infEl) {
+        setText(infEl, infLabel);
+        setAttr(infEl, 'title', latestTs ? '最後推論時間：' + fmtFullTs(latestTs) : '尚無推論時間');
+      }
+      setText($('#data-age'), ageLabel);
 
       const mfPill = $('#m-freshness');
-      if (mfPill) { mfPill.className = 'fresh-pill ' + freshCls; mfPill.textContent = freshTxt; }
-      const mInf = $('#m-last-inf');
-      if (mInf) mInf.textContent = '推論 ' + infLabel;
-      const mAge = $('#m-data-age');
-      if (mAge) mAge.textContent = ageLabel;
+      if (mfPill) { setClass(mfPill, 'fresh-pill ' + freshCls); setText(mfPill, freshTxt); }
+      setText($('#m-last-inf'), '推論 ' + infLabel);
+      setText($('#m-data-age'), ageLabel);
 
-      // Two different failures, two different messages. "Cannot reach the
-      // server" is the viewer's problem; "the detector is not running" is the
-      // system's, and only the second one means nothing is being watched.
-      let banner = $('#offline-banner');
-      const msg = fails >= 3 ? '無法連線到監測伺服器，畫面資料可能已過期'
-        : S.systemDown ? `全部測站停止回報 — 偵測程式可能未運行（最新影像 ${freshest == null ? '無' : fmtAge(freshest)}）`
-          : null;
-      if (msg) {
-        if (!banner) {
-          banner = el('div', 'banner');
-          banner.id = 'offline-banner';
-          banner.setAttribute('role', 'alert');
-          const anchor = $('#sound-bar') || $('header.topbar');
-          if (anchor && anchor.nextSibling) document.body.insertBefore(banner, anchor.nextSibling);
-          else document.body.appendChild(banner);
-        }
-        if (banner.dataset.msg !== msg) {
-          banner.dataset.msg = msg;
-          setIconText(banner, 'warning', msg);
-        }
-      } else if (banner) banner.remove();
+      const strip = $('#state-strip');
+      if (!strip) return;
+      if (kind === 'online') {
+        if (!strip.classList.contains('hidden')) strip.classList.add('hidden');
+        lastStateStripKey = '';
+        lastStateStripKind = '';
+        return;
+      }
+
+      let title = '';
+      let detail = state.detail || '';
+      let icoName = 'warning';
+      if (kind === 'offline') {
+        title = '連不上監測伺服器';
+        icoName = 'ban';
+      } else if (kind === 'stale') {
+        title = state.staleMin != null ? `${state.staleMin} 分鐘沒有新資料` : '沒有新資料';
+        icoName = 'warning';
+      } else if (kind === 'degraded') {
+        title = state.title || '部分資料異常';
+        icoName = 'warning';
+      }
+
+      // Only update role/live-region when state actually changes so screen readers
+      // announce each distinct state once rather than repeating every poll.
+      const announceKey = `${kind}|${title}|${detail}`;
+      if (lastStateStripKind !== kind) {
+        setAttr(strip, 'role', kind === 'offline' ? 'alert' : 'status');
+        setAttr(strip, 'aria-live', kind === 'offline' ? 'assertive' : 'polite');
+        setAttr(strip, 'data-state', kind);
+        lastStateStripKind = kind;
+      } else if (lastStateStripKey !== announceKey) {
+        // Same state, newer numbers: update silently.
+        setAttr(strip, 'aria-live', 'off');
+      }
+      if (strip.classList.contains('hidden')) strip.classList.remove('hidden');
+      if (lastStateStripKey !== announceKey) {
+        lastStateStripKey = announceKey;
+        const icoEl = $('#state-strip-ico');
+        if (icoEl) { icoEl.textContent = ''; icoEl.appendChild(icon(icoName)); }
+        setText($('#state-strip-title'), title);
+        setText($('#state-strip-detail'), detail);
+      }
+      updateCountdownDisplay();
     }
 
     function passesFilter(vm, q) {
-      const faulty = vm.link === 'nodata' || vm.link === 'fail';
+      const faulty = isFaulty(vm);
       if (S.kpiFilter) {
         if (S.kpiFilter === 'red' && !(vm.alert === 'red' && !vm.cleared)) return false;
         if (S.kpiFilter === 'offline' && !(!(vm.alert === 'red' && !vm.cleared) && faulty)) return false;
@@ -3142,7 +4085,6 @@
     // Section membership mirrors the KPI counters exactly, so a number in the
     // header always leads to the same set of rows when clicked.
     const isRed = v => v.alert === 'red' && !v.cleared;
-    const isFaulty = v => v.link === 'nodata' || v.link === 'fail';
     const SECTIONS = [
       { id: 'red', title: '紅燈警報', icon: 'alert-tri', cls: 's-red', test: v => isRed(v) && v.redLive },
       { id: 'redheld', title: '紅燈鎖定中', icon: 'alert-tri', cls: 's-red', test: v => isRed(v) && !v.redLive },
@@ -3153,6 +4095,7 @@
     const collapsed = new Set(readLS(LS + '.collapsed', ['green']));
     const rowCache = new Map();
     const secHeadCache = new Map();
+    let queueEmptyEl = null;
 
     function getSecHead(sec, count, isShut, forced, summarise) {
       let head = secHeadCache.get(sec.id);
@@ -3170,30 +4113,34 @@
         const cnt = el('span', 'n');
         head.append(caret, lbl, cnt);
         head._cnt = cnt;
+        head._state = { isShut: null, forced: null, summarise: null };
+        head.onclick = () => {
+          const st = head._state;
+          if (st.forced) return;      // red stays open while it has anything in it
+          if (st.summarise) {
+            // Expanding the summarised green section is the same intent as
+            // turning "異常優先" off; do that instead of fighting it.
+            cfg.abnormalOnly = false;
+            collapsed.delete(sec.id);
+            saveCfg();
+            syncControls();
+          } else if (collapsed.has(sec.id)) {
+            collapsed.delete(sec.id);
+          } else {
+            collapsed.add(sec.id);
+          }
+          writeLS(LS + '.collapsed', [...collapsed]);
+          renderQueue();
+        };
         secHeadCache.set(sec.id, head);
       }
-      head.className = 'sec-head ' + sec.cls + (isShut ? ' collapsed' : '');
-      head._cnt.textContent = count;
-      head.setAttribute('aria-expanded', String(!isShut));
-      if (forced) head.setAttribute('aria-disabled', 'true');
-      else head.removeAttribute('aria-disabled');
-      head.onclick = () => {
-        if (forced) return;      // red stays open while it has anything in it
-        if (summarise) {
-          // Expanding the summarised green section is the same intent as
-          // turning "異常優先" off; do that instead of fighting it.
-          cfg.abnormalOnly = false;
-          collapsed.delete(sec.id);
-          saveCfg();
-          syncControls();
-        } else if (collapsed.has(sec.id)) {
-          collapsed.delete(sec.id);
-        } else {
-          collapsed.add(sec.id);
-        }
-        writeLS(LS + '.collapsed', [...collapsed]);
-        renderQueue();
-      };
+      head._state.isShut = isShut;
+      head._state.forced = forced;
+      head._state.summarise = summarise;
+      setClass(head, 'sec-head ' + sec.cls + (isShut ? ' collapsed' : ''));
+      setText(head._cnt, count);
+      setAttr(head, 'aria-expanded', String(!isShut));
+      setAttr(head, 'aria-disabled', forced ? 'true' : null);
       return head;
     }
 
@@ -3227,11 +4174,13 @@
       }
 
       if (!shown && !list.length) {
-        const e = el('div', 'empty', q ? '沒有符合搜尋條件的攝影機' : '目前沒有需要注意的站點');
-        desired.push(e);
+        const msg = q ? '沒有符合搜尋條件的攝影機' : '目前沒有需要注意的站點';
+        if (!queueEmptyEl) queueEmptyEl = el('div', 'empty', msg);
+        else setText(queueEmptyEl, msg);
+        desired.push(queueEmptyEl);
       }
 
-      // Reconcile children in place to minimize DOM churn and preserve focus/scroll.
+      // Reconcile children in place to avoid DOM mutations and preserve focus/scroll.
       const desiredSet = new Set(desired);
       for (const child of [...box.children]) {
         if (!desiredSet.has(child)) child.remove();
@@ -3247,16 +4196,17 @@
         const h = secHeadCache.get(focusSec);
         if (h.isConnected && document.activeElement !== h) h.focus({ preventScroll: true });
       }
-      box.scrollTop = prevScroll;
+      if (box.scrollTop !== prevScroll) box.scrollTop = prevScroll;
 
-      $('#q-count').textContent = list.length + ' / ' + S.view.length;
+      setText($('#q-count'), list.length + ' / ' + S.view.length);
 
       // Bottom-tab badge: how many stations need a person to look at them.
       const badge = $('#mt-badge');
       if (badge) {
         const n = S.view.filter(v => v.abnormal).length;
-        badge.textContent = n > 99 ? '99+' : n;
-        badge.classList.toggle('zero', n === 0);
+        setText(badge, n > 99 ? '99+' : n);
+        const zero = n === 0;
+        if (badge.classList.contains('zero') !== zero) badge.classList.toggle('zero', zero);
       }
     }
 
@@ -3287,42 +4237,64 @@
       }
 
       const offlineDisp = isOfflineDisplay(vm);
+      const unknownDisp = !offlineDisp && isUnknownStatus(vm);
       const selected = S.selected === vm.name;
-      row.className = 'q-row ' + (offlineDisp ? 'a-offline' : 'a-' + vm.alert) + (selected ? ' sel' : '');
-      if (selected) row.setAttribute('aria-current', 'true');
-      else row.removeAttribute('aria-current');
+      const latest = vm.images[vm.images.length - 1];
+      const src = safeUrl(latest ? (cfg.raw ? latest.raw : latest.annotated) : '');
+      const metaTxt = `${vm.meta.county}${vm.meta.district}`;
+      const clsTxt = offlineDisp ? lastAlertText(vm) : (unknownDisp ? '狀態不明' : formatClasses(vm));
+      const ageTxt = fmtAge(vm.ageSec);
+      const timeTxt = vm.ts ? fmtClock(vm.ts) : '';
+      const heldClock = (vm.alert === 'red' && !vm.redLive && vm.redSince) ? fmtClock(vm.redSince).slice(0, 5) : '';
+      const sig = [
+        vm.alert, unknownDisp ? 'u' : '', vm.link, offlineDisp ? 'o' : '', selected ? 's' : '',
+        metaTxt, clsTxt, vm.reason, src, ageTxt, timeTxt, heldClock,
+        vm.cleared ? 'c' : '', vm.acked ? 'a' : ''
+      ].join('\x01');
+      if (row._sig === sig) return row;
+      row._sig = sig;
 
-      row._meta.textContent = `${vm.meta.county}${vm.meta.district}`;
-      row._cls.textContent = offlineDisp ? lastAlertText(vm) : formatClasses(vm);
+      setClass(row, 'q-row ' + ((offlineDisp || unknownDisp) ? 'a-offline' : 'a-' + vm.alert) + (selected ? ' sel' : ''));
+      setAttr(row, 'aria-current', selected ? 'true' : null);
+
+      setText(row._meta, metaTxt);
+      setText(row._cls, clsTxt);
       if (vm.reason) {
         setIconText(row._reason, 'warning', formatReason(vm.reason));
-        row._reason.title = vm.reason;
+        setAttr(row._reason, 'title', vm.reason);
         row._reason.style.display = '';
       } else {
-        row._reason.title = '';
+        setAttr(row._reason, 'title', '');
         row._reason.style.display = 'none';
       }
 
-      const latest = vm.images[vm.images.length - 1];
-      const src = latest ? (cfg.raw ? latest.raw : latest.annotated) : '';
       if (src && row._img.getAttribute('src') !== src) row._img.src = src;
-      if (!src) { row._img.removeAttribute('src'); row._ph.style.display = ''; row._ph.textContent = ''; row._ph.appendChild(icon('camera')); }
+      if (!src) {
+        if (row._img.hasAttribute('src')) row._img.removeAttribute('src');
+        row._ph.style.display = '';
+        row._ph.textContent = '';
+        row._ph.appendChild(icon('camera'));
+      }
 
       row._right.textContent = '';
       if (offlineDisp) {
         const b = el('span', 'badge gray');
         b.append(icon('status-x'), el('span', null, LINK_TW[vm.link]));
         row._right.appendChild(b);
+      } else if (unknownDisp) {
+        const b = el('span', 'badge gray');
+        b.append(icon('status-x'), el('span', null, '狀態不明'));
+        row._right.appendChild(b);
       } else {
         const b = el('span', 'badge ' + (vm.alert === 'unknown' ? 'gray' : vm.alert));
-        b.append(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'), el('span', null, ALERT_BADGE_TW[vm.alert] || vm.alert));
+        b.append(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'), el('span', null, alertBadgeText(vm)));
         row._right.appendChild(b);
       }
 
       // A held red says when its event happened. Without that, this morning's
       // debris flow is indistinguishable from one starting right now.
-      if (vm.alert === 'red' && !vm.redLive && vm.redSince) {
-        row._right.appendChild(el('span', 'badge gray', '鎖定中 ' + fmtClock(vm.redSince).slice(0, 5)));
+      if (heldClock) {
+        row._right.appendChild(el('span', 'badge gray', '鎖定中 ' + heldClock));
       }
       if (!offlineDisp && vm.link !== 'live') {
         row._right.appendChild(el('span', 'badge gray', LINK_TW[vm.link]));
@@ -3333,24 +4305,25 @@
         const ab = el('span', 'badge ack'); setIconText(ab, 'check', '已確認'); row._right.appendChild(ab);
       }
 
-      const age = el('span', 'q-age' + (vm.link === 'nodata' || vm.link === 'fail' ? ' offline' : vm.link === 'slow' ? ' stale' : ''), fmtAge(vm.ageSec));
+      const age = el('span', 'q-age' + (vm.link === 'nodata' || vm.link === 'fail' ? ' offline' : vm.link === 'slow' ? ' stale' : ''), ageTxt);
       if (vm.ts) age.title = '更新時間：' + fmtFullTs(vm.ts);
       row._right.appendChild(age);
-      if (vm.ts) row._right.appendChild(el('span', 'q-time', fmtClock(vm.ts)));
+      if (timeTxt) row._right.appendChild(el('span', 'q-time', timeTxt));
 
       const ariaDesc = offlineDisp
         ? `${LINK_TW[vm.link]}，${vm.name}，${lastAlertText(vm)}`
-        : `${ALERT_TW[vm.alert]}，${vm.name}，${LINK_TW[vm.link]}`;
-      row.setAttribute('aria-label', ariaDesc);
+        : `${alertText(vm)}，${vm.name}，${LINK_TW[vm.link]}`;
+      setAttr(row, 'aria-label', ariaDesc);
       return row;
     }
 
     let feedRendered = '';
     function renderFeed() {
       const body = $('#feed-body');
-      $('#ev-count').textContent = S.events.length;
+      setText($('#ev-count'), S.events.length);
       const ackSig = [...S.acks.entries()].map(([k, v]) => `${k}:${v.action}:${v.eventKey}:${v.by}`).sort().join('|');
-      const sig = `${S.events.length}#${S.events[0]?.ts?.getTime?.() || 0}#${ackSig}`;
+      const headEv = S.events[0];
+      const sig = `${S.events.length}#${headEv?.ts?.getTime?.() || 0}#${headEv?.repeatCount || 0}#${headEv?.msg || ''}#${ackSig}`;
       // Rebuilding an unchanged feed on every poll would throw away the
       // operator's scroll position while they are reading it.
       if (!S.events.length || sig === feedRendered) return;
@@ -3390,7 +4363,7 @@
         row.onclick = () => select(ev.cam);
         body.appendChild(row);
       });
-      body.scrollTop = prevScroll;
+      if (body.scrollTop !== prevScroll) body.scrollTop = prevScroll;
       if (focusCam && focusIdx != null) {
         const target = body.querySelector(`.ev[data-cam="${CSS.escape(focusCam)}"][data-idx="${CSS.escape(focusIdx)}"]`);
         if (target) target.focus({ preventScroll: true });
@@ -3405,7 +4378,7 @@
       const immediate = !!(opts && opts.immediate);
       S.selected = name;
       S.frame.idx = -1;      // -1 => track the newest frame
-      loadSeries(name, true);
+      loadSeries(name, S.chartHours, false);
       renderDetail(true);
       renderQueue();
       updateMap();
@@ -3417,6 +4390,7 @@
     }
 
     let detailBuilt = null;
+    let lastDetailSig = '';
     function renderDetail(force) {
       const box = $('#detail');
       const vm = S.selected ? S.viewByName.get(S.selected) : null;
@@ -3428,11 +4402,12 @@
           e.style.marginTop = '4rem';
           box.appendChild(e);
           detailBuilt = null;
+          lastDetailSig = '';
         }
         return;
       }
 
-      if (detailBuilt !== vm.name || force) { buildDetail(box, vm); detailBuilt = vm.name; }
+      if (detailBuilt !== vm.name || force) { buildDetail(box, vm); detailBuilt = vm.name; lastDetailSig = ''; }
       updateDetail(vm);
     }
 
@@ -3441,9 +4416,10 @@
 
       const head = el('div', 'd-head');
       const nm = el('div', 'd-name');
-      if (vm.meta.src) {
+      const safeSrc = safeUrl(vm.meta.src);
+      if (safeSrc) {
         const a = el('a', null, vm.name);
-        a.href = vm.meta.src; a.target = '_blank'; a.rel = 'noopener'; a.title = '開啟原始 CCTV 站台';
+        a.href = safeSrc; a.target = '_blank'; a.rel = 'noopener'; a.title = '開啟原始 CCTV 站台';
         nm.appendChild(a);
       } else {
         nm.textContent = vm.name;
@@ -3515,13 +4491,48 @@
       // Trend chart
       const s2 = el('div', 'sec');
       const t2 = el('div', 'sec-title');
-      const t2Title = el('span', null, DEMO ? '示範趨勢（像素占比，近 90 分鐘）' : '歷史趨勢（像素占比，近 24 小時）');
+      const t2Title = el('span', null, (DEMO ? '示範趨勢' : '歷史趨勢') + `（像素占比，近 ${formatHoursLabel(S.chartHours)}）`);
       t2Title.id = 'd-chart-title';
-      t2.append(t2Title, el('span', 'spacer'), el('span', null, ''));
+      const hrSeg = el('div', 'seg chart-hours-seg');
+      hrSeg.id = 'chart-hours-seg';
+      hrSeg.setAttribute('role', 'group');
+      hrSeg.setAttribute('aria-label', '趨勢圖時間視窗');
+      for (const h of CHART_WINDOWS) {
+        const hb = el('button', S.chartHours === h ? 'active' : '', formatHoursLabel(h));
+        hb.type = 'button';
+        hb.dataset.hours = String(h);
+        hb.setAttribute('aria-pressed', String(S.chartHours === h));
+        hb.onclick = () => {
+          if (S.chartHours === h) return;
+          S.chartHours = h;
+          [...hrSeg.querySelectorAll('button')].forEach(b => {
+            const on = +b.dataset.hours === h;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', String(on));
+          });
+          setText($('#d-chart-title'), (DEMO ? '示範趨勢' : '歷史趨勢') + `（像素占比，近 ${formatHoursLabel(h)}）`);
+          const cur = S.selected ? S.viewByName.get(S.selected) : null;
+          if (cur) {
+            loadSeries(cur.name, h, false);
+            drawChart(cur);
+            updateDetailSeriesCount(cur);
+          }
+        };
+        hrSeg.appendChild(hb);
+      }
+      t2.append(t2Title, el('span', 'spacer'), hrSeg);
       s2.appendChild(t2);
       const cb = el('div', 'chart-box');
-      cb.innerHTML = '<canvas id="d-chart"></canvas>';
+      cb.innerHTML = '<canvas id="d-chart"></canvas>' +
+        '<div class="chart-err hidden" id="d-chart-err">' +
+        '<span id="d-chart-err-msg">讀取失敗</span>' +
+        '<button type="button" id="d-chart-retry">重試</button>' +
+        '</div>';
       s2.appendChild(cb);
+      cb.querySelector('#d-chart-retry').onclick = () => {
+        const cur = S.selected ? S.viewByName.get(S.selected) : null;
+        if (cur) loadSeries(cur.name, S.chartHours, true);
+      };
       const lg = el('div', 'legend');
       for (const l of LABELS) {
         const chip = el('button', 'lg-chip' + (S.chartVis[l] ? '' : ' off'));
@@ -3556,7 +4567,11 @@
       const bSrc = el('button', 'act');
       bSrc.type = 'button';
       setIconText(bSrc, 'link', '原始站台');
-      bSrc.onclick = () => { const m = S.byName.get(S.selected); if (m && m.src) window.open(m.src, '_blank', 'noopener'); };
+      bSrc.onclick = () => {
+        const m = S.byName.get(S.selected);
+        const u = m ? safeUrl(m.src) : '';
+        if (u) window.open(u, '_blank', 'noopener');
+      };
       const bRaw = el('button', 'act');
       bRaw.type = 'button';
       bRaw.id = 'd-raw';
@@ -3576,21 +4591,29 @@
       const st = $('#d-status');
       if (!st) return;
       const offlineDisp = isOfflineDisplay(vm);
-      st.className = 'd-status ' + (offlineDisp ? 'a-offline' : 'a-' + vm.alert);
+      const unknownDisp = !offlineDisp && isUnknownStatus(vm);
+      const sEntry = S.seriesState.get(seriesKey(vm.name, S.chartHours));
+      const detailSig = computeDetailSig(vm);
+      if (lastDetailSig === detailSig) return;
+      lastDetailSig = detailSig;
+
+      setClass(st, 'd-status ' + ((offlineDisp || unknownDisp) ? 'a-offline' : 'a-' + vm.alert));
       const sIcon = st.querySelector('.s-icon');
       sIcon.textContent = '';
-      sIcon.appendChild(icon(offlineDisp ? 'status-x' : (ALERT_ICON_NAME[vm.alert] || 'status-x')));
+      sIcon.appendChild(icon((offlineDisp || unknownDisp) ? 'status-x' : (ALERT_ICON_NAME[vm.alert] || 'status-x')));
 
       let title;
       if (offlineDisp) {
         title = LINK_TW[vm.link];
+      } else if (unknownDisp) {
+        title = '狀態不明';
       } else {
-        title = ALERT_TW[vm.alert];
+        title = alertText(vm);
         if (vm.alert === 'red') title += vm.redLive ? '（現正發生）' : '（鎖定中）';
         if (vm.cleared) title += '・已解除';
         else if (vm.acked) title += '・已確認';
       }
-      st.querySelector('.s-lv').textContent = title;
+      setText(st.querySelector('.s-lv'), title);
 
       const sSub = st.querySelector('.s-sub');
       sSub.textContent = '';
@@ -3624,7 +4647,7 @@
       if (ackBtn) {
         const handled = vm.acked || vm.cleared;
         setIconText(ackBtn, handled ? 'reset' : 'check', handled ? '取消處置' : '確認警報');
-        ackBtn.className = 'act ' + (handled ? '' : 'primary');
+        setClass(ackBtn, 'act ' + (handled ? '' : 'primary'));
         ackBtn.disabled = vm.alert !== 'red' && vm.alert !== 'yellow' && !handled;
         ackBtn.style.opacity = ackBtn.disabled ? .45 : '';
       }
@@ -3646,9 +4669,9 @@
         const fill = document.querySelector(`[data-fill="${l}"]`);
         if (fill) fill.style.width = Math.min(100, p * 100) + '%';
         const pv = document.querySelector(`[data-prop="${l}"]`);
-        if (pv) pv.textContent = pct(p);
+        if (pv) setText(pv, pct(p));
         const cv = document.querySelector(`[data-conf="${l}"]`);
-        if (cv) cv.textContent = c ? c.toFixed(2) : '—';
+        if (cv) setText(cv, c ? c.toFixed(2) : '—');
       }
 
       // Metadata
@@ -3661,10 +4684,14 @@
           ['座標', isNaN(vm.meta.lon) ? '—' : `${vm.meta.lon.toFixed(5)}, ${vm.meta.lat.toFixed(5)}`],
           ['最後判讀時間', vm.ts ? vm.ts.toLocaleString('zh-TW', { hour12: false }) : '—'],
           ['回報節奏', vm.beat ? `每 ${vm.beat} 秒` : '樣本不足'],
-          ['連線狀態', LINK_TW[vm.link] + (vm.feedFailing ? '（偵測端回報抓取失敗）' : '')],
-          [DEMO ? '示範樣本' : '近 24 小時樣本', String((S.series.get(vm.name) || []).length)]
+          ['連線狀態', LINK_TW[vm.link] + (vm.feedFailing ? '（偵測端回報抓取失敗）' : '')]
         ];
         for (const [k, v] of rows) { kv.append(el('dt', null, k), el('dd', null, v)); }
+        const sLbl = DEMO ? '示範樣本' : `近 ${formatHoursLabel(S.chartHours)} 樣本`;
+        const sVal = String(sEntry ? sEntry.points.length : 0);
+        const sDd = el('dd', null, sVal);
+        sDd.id = 'd-kv-samples';
+        kv.append(el('dt', null, sLbl), sDd);
       }
 
       drawChart(vm);
@@ -3675,24 +4702,30 @@
       const img = $('#d-img'), empty = $('#d-empty');
       if (!img) return;
       if (!seq.length) {
-        img.removeAttribute('src');
+        if (img.hasAttribute('src')) img.removeAttribute('src');
         empty.classList.remove('hidden');
-        empty.textContent = '尚無影像';
-        $('#d-cnt').textContent = '0/0';
-        $('#d-stamp').textContent = '—';
-        $('#d-flv').textContent = '';
+        setText(empty, '尚無影像');
+        setText($('#d-cnt'), '0/0');
+        setText($('#d-stamp'), '—');
+        setText($('#d-flv'), '');
         return;
       }
       const n = seq.length;
       S.frame.idx = ((i % n) + n) % n;
       const f = seq[S.frame.idx];
-      const src = cfg.raw ? f.raw : f.annotated;
-      if (img.getAttribute('src') !== src) img.src = src;
+      const src = safeUrl(cfg.raw ? f.raw : f.annotated);
+      if (src) {
+        if (img.getAttribute('src') !== src) img.src = src;
+      } else {
+        if (img.hasAttribute('src')) img.removeAttribute('src');
+        empty.classList.remove('hidden');
+        setText(empty, '尚無影像');
+      }
       $('#d-range').value = S.frame.idx;
-      $('#d-cnt').textContent = (S.frame.idx + 1) + '/' + n;
-      $('#d-stamp').textContent = f.label + (cfg.raw ? '　原始' : '　AI 標註');
+      setText($('#d-cnt'), (S.frame.idx + 1) + '/' + n);
+      setText($('#d-stamp'), f.label + (cfg.raw ? '　原始' : '　AI 標註'));
       const lv = $('#d-flv');
-      lv.className = 'badge f-lv ' + (f.alert === 'unknown' ? 'gray' : f.alert);
+      setClass(lv, 'badge f-lv ' + (f.alert === 'unknown' ? 'gray' : f.alert));
       setIconText(lv, ALERT_ICON_NAME[f.alert] || 'status-x', ALERT_BADGE_TW[f.alert] || f.alert);
     }
 
@@ -3880,7 +4913,10 @@
         if (r.status === 401) sessionStorage.removeItem('ackApiKey');
         if (!r.ok) { console.warn('ack rejected', await r.text()); return false; }
         const a = await fetchJSON(['/api/acks']);
-        S.acks = new Map(Object.entries(a.acks || {}));
+        const parsedAcks = parseAcks(a);
+        S.acks = parsedAcks.data;
+        S.srcStatus.acks = { ok: true, err: null, rejected: parsedAcks.rejected, lastGood: new Date() };
+        S.conn = computeConnState();
         derive(); renderAll();
         return true;
       } catch (e) {
@@ -3892,9 +4928,54 @@
     /* ==========================================================
        9. Trend chart (canvas)
        ========================================================== */
+    /**
+     * Per-bucket min/max downsampling that preserves peaks and valleys when
+     * the series has more points than available pixel columns.
+     * @param {MetricPoint[]} points
+     * @param {string} key
+     * @param {number} buckets
+     * @returns {Array<{t:number, v:number}>}
+     */
+    function downsampleMinMax(points, key, buckets) {
+      if (!Array.isArray(points) || !points.length) return [];
+      const b = Math.max(1, Math.floor(buckets) || 1);
+      const valOf = p => {
+        const raw = p && p.prop ? p.prop[key] : 0;
+        const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+        return n < 0 ? 0 : (n > 1 ? 1 : n);
+      };
+      if (points.length <= b * 2) {
+        return points.map(p => ({ t: p.t, v: valOf(p) }));
+      }
+      const out = [];
+      const perBucket = points.length / b;
+      for (let i = 0; i < b; i++) {
+        const start = Math.floor(i * perBucket);
+        const end = Math.min(points.length, i === b - 1 ? points.length : Math.floor((i + 1) * perBucket));
+        if (start >= end) continue;
+        let minP = points[start], maxP = points[start];
+        let minV = valOf(minP), maxV = minV;
+        for (let j = start + 1; j < end; j++) {
+          const pj = points[j];
+          const vj = valOf(pj);
+          if (vj < minV) { minV = vj; minP = pj; }
+          if (vj > maxV) { maxV = vj; maxP = pj; }
+        }
+        if (minP === maxP) {
+          out.push({ t: minP.t, v: minV });
+        } else if (minP.t <= maxP.t) {
+          out.push({ t: minP.t, v: minV }, { t: maxP.t, v: maxV });
+        } else {
+          out.push({ t: maxP.t, v: maxV }, { t: minP.t, v: minV });
+        }
+      }
+      return out;
+    }
+
     function drawChart(vm) {
       const cv = $('#d-chart');
       if (!cv) return;
+      const errBox = $('#d-chart-err');
       const rect = cv.getBoundingClientRect();
       if (!rect.width) return;
       const dpr = window.devicePixelRatio || 1;
@@ -3908,46 +4989,62 @@
       const line = css.getPropertyValue('--line-strong').trim() || 'rgba(148,163,184,.3)';
       const fg3 = css.getPropertyValue('--fg-3').trim() || '#64748b';
 
-      const data = S.series.get(vm.name) || [];
+      const h = S.chartHours;
+      const entry = S.seriesState.get(seriesKey(vm.name, h));
+      const state = entry ? entry.state : 'loading';
+      const data = entry && entry.state !== 'error' ? entry.points : [];
+
+      if (errBox) {
+        const showErr = state === 'error';
+        if (errBox.classList.contains('hidden') === showErr) errBox.classList.toggle('hidden', !showErr);
+      }
+
       const PL = 30, PR = 6, PT = 8, PB = 16;
-      const w = W - PL - PR, h = H - PT - PB;
+      const w = W - PL - PR, ch = H - PT - PB;
 
       // Axes
       ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.font = '10px ui-monospace, Menlo, Consolas, monospace'; ctx.fillStyle = fg3;
       for (let i = 0; i <= 4; i++) {
-        const y = PT + h * i / 4;
+        const y = PT + ch * i / 4;
         ctx.beginPath(); ctx.moveTo(PL, y); ctx.lineTo(PL + w, y); ctx.stroke();
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
         ctx.fillText((100 - i * 25) + '%', PL - 4, y);
       }
 
+      if (state === 'error') return;
+
       if (data.length < 2) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(S.series.has(vm.name) ? '近 24 小時無可用紀錄' : '載入歷史中…', PL + w / 2, PT + h / 2);
+        const msg = state === 'loading' ? '載入歷史中…' : `近 ${formatHoursLabel(h)} 沒有紀錄`;
+        ctx.fillText(msg, PL + w / 2, PT + ch / 2);
         return;
       }
 
       const t0 = data[0].t, t1 = data[data.length - 1].t;
       const span = Math.max(1, t1 - t0);
       const X = t => PL + w * (t - t0) / span;
-      const Y = v => PT + h * (1 - Math.min(1, Math.max(0, v)));
+      const Y = v => PT + ch * (1 - Math.min(1, Math.max(0, v)));
 
-      // Alert bands behind the lines: where the light was not green.
+      // Alert bands are always derived from raw points so brief spikes stay visible.
       for (let i = 1; i < data.length; i++) {
         const a = data[i].alert;
         if (a !== 'red' && a !== 'yellow') continue;
         ctx.fillStyle = a === 'red' ? 'rgba(255,77,79,.16)' : 'rgba(251,191,36,.14)';
-        ctx.fillRect(X(data[i - 1].t), PT, Math.max(1, X(data[i].t) - X(data[i - 1].t)), h);
+        ctx.fillRect(X(data[i - 1].t), PT, Math.max(1, X(data[i].t) - X(data[i - 1].t)), ch);
       }
 
-      // Series
+      // Series (downsample with min/max when exceeding plot pixel width).
+      const buckets = Math.max(1, Math.floor(w));
       for (const l of LABELS) {
         if (!S.chartVis[l]) continue;
+        const pts = data.length > buckets
+          ? downsampleMinMax(data, l, buckets)
+          : data.map(d => ({ t: d.t, v: (d.prop && d.prop[l]) || 0 }));
         ctx.strokeStyle = css.getPropertyValue(LABEL_COLOR[l].replace('var(', '').replace(')', '')).trim() || '#888';
         ctx.lineWidth = 1.8; ctx.lineJoin = 'round';
         ctx.beginPath();
-        data.forEach((d, i) => {
-          const x = X(d.t), y = Y((d.prop && d.prop[l]) || 0);
+        pts.forEach((p, i) => {
+          const x = X(p.t), y = Y(p.v);
           i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
         });
         ctx.stroke();
@@ -3955,9 +5052,9 @@
 
       // Time axis labels
       ctx.fillStyle = fg3; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-      ctx.fillText(fmtClock(new Date(t0)).slice(0, 5), PL, PT + h + 3);
+      ctx.fillText(fmtClock(new Date(t0)).slice(0, 5), PL, PT + ch + 3);
       ctx.textAlign = 'right';
-      ctx.fillText(fmtClock(new Date(t1)).slice(0, 5), PL + w, PT + h + 3);
+      ctx.fillText(fmtClock(new Date(t1)).slice(0, 5), PL + w, PT + ch + 3);
     }
 
     /* ==========================================================
@@ -3989,7 +5086,7 @@
         const t = tileCache.get(focusCam);
         if (t.isConnected && document.activeElement !== t) t.focus({ preventScroll: true });
       }
-      grid.scrollTop = prevScroll;
+      if (grid.scrollTop !== prevScroll) grid.scrollTop = prevScroll;
     }
 
     function wallTile(vm) {
@@ -4013,23 +5110,41 @@
         tileCache.set(vm.name, t);
       }
       const offlineDisp = isOfflineDisplay(vm);
-      t.className = 'tile ' + (offlineDisp ? 'a-offline' : 'a-' + vm.alert) + ' link-' + vm.link;
+      const unknownDisp = !offlineDisp && isUnknownStatus(vm);
       const latest = vm.images[vm.images.length - 1];
-      const src = latest ? (cfg.raw ? latest.raw : latest.annotated) : '';
+      const src = safeUrl(latest ? (cfg.raw ? latest.raw : latest.annotated) : '');
+      const ageTxt = fmtAge(vm.ageSec);
+      const clsTxt = offlineDisp ? lastAlertText(vm) : (unknownDisp ? '狀態不明' : formatClasses(vm));
+      const sig = [
+        vm.alert, unknownDisp ? 'u' : '', vm.link, offlineDisp ? 'o' : '',
+        src, ageTxt, vm.meta.county, vm.meta.district, clsTxt
+      ].join('\x01');
+      if (t._sig === sig) return t;
+      t._sig = sig;
+
+      setClass(t, 'tile ' + ((offlineDisp || unknownDisp) ? 'a-offline' : 'a-' + vm.alert) + ' link-' + vm.link);
       if (src && t._img.getAttribute('src') !== src) t._img.src = src;
-      if (!src) { t._img.removeAttribute('src'); t._ph.style.display = ''; }
-      if (offlineDisp) {
-        t._lv.className = 'badge t-lv gray';
-        setIconText(t._lv, 'status-x', LINK_TW[vm.link]);
-        t._sub.textContent = `${vm.meta.county}${vm.meta.district} · ${lastAlertText(vm)}`;
-        t.setAttribute('aria-label', `${LINK_TW[vm.link]}，${vm.name}，${lastAlertText(vm)}`);
-      } else {
-        t._lv.className = 'badge t-lv ' + (vm.alert === 'unknown' ? 'gray' : vm.alert);
-        setIconText(t._lv, ALERT_ICON_NAME[vm.alert] || 'status-x', ALERT_BADGE_TW[vm.alert] || vm.alert);
-        t._sub.textContent = `${vm.meta.county}${vm.meta.district} · ${formatClasses(vm)}` + (vm.link !== 'live' ? ` · ${LINK_TW[vm.link]}` : '');
-        t.setAttribute('aria-label', `${ALERT_TW[vm.alert]}，${vm.name}，${LINK_TW[vm.link]}`);
+      if (!src) {
+        if (t._img.hasAttribute('src')) t._img.removeAttribute('src');
+        t._ph.style.display = '';
       }
-      t._age.textContent = fmtAge(vm.ageSec);
+      if (offlineDisp) {
+        setClass(t._lv, 'badge t-lv gray');
+        setIconText(t._lv, 'status-x', LINK_TW[vm.link]);
+        setText(t._sub, `${vm.meta.county}${vm.meta.district} · ${lastAlertText(vm)}`);
+        setAttr(t, 'aria-label', `${LINK_TW[vm.link]}，${vm.name}，${lastAlertText(vm)}`);
+      } else if (unknownDisp) {
+        setClass(t._lv, 'badge t-lv gray');
+        setIconText(t._lv, 'status-x', '狀態不明');
+        setText(t._sub, `${vm.meta.county}${vm.meta.district} · 狀態不明` + (vm.link !== 'live' ? ` · ${LINK_TW[vm.link]}` : ''));
+        setAttr(t, 'aria-label', `狀態不明，${vm.name}，${LINK_TW[vm.link]}`);
+      } else {
+        setClass(t._lv, 'badge t-lv ' + (vm.alert === 'unknown' ? 'gray' : vm.alert));
+        setIconText(t._lv, ALERT_ICON_NAME[vm.alert] || 'status-x', alertBadgeText(vm));
+        setText(t._sub, `${vm.meta.county}${vm.meta.district} · ${formatClasses(vm)}` + (vm.link !== 'live' ? ` · ${LINK_TW[vm.link]}` : ''));
+        setAttr(t, 'aria-label', `${alertText(vm)}，${vm.name}，${LINK_TW[vm.link]}`);
+      }
+      setText(t._age, ageTxt);
       return t;
     }
 
@@ -4153,8 +5268,7 @@
     }
 
     function restartPolling() {
-      clearInterval(pollTimer);
-      pollTimer = setInterval(poll, Math.max(2, cfg.pollSec) * 1000);
+      scheduleNextPoll(Math.max(2, cfg.pollSec) * 1000);
     }
 
     function exportCsv() {
@@ -4264,6 +5378,11 @@
 
       // Sound prompt bar
       $('#btn-sound-enable').onclick = () => {
+        const unlocked = audioUnlocked || (audioCtx && audioCtx.state === 'running');
+        if (cfg.sound && unlocked && isYellowMuted()) {
+          unmuteYellow();
+          return;
+        }
         setSoundMutedSession(false);
         cfg.sound = true;
         saveCfg();
@@ -4274,6 +5393,30 @@
         setSoundMutedSession(true);
         renderSoundBar();
       };
+
+      // Connection state & yellow storm strips
+      const retryBtn = $('#btn-retry-now');
+      if (retryBtn) retryBtn.onclick = retryNow;
+      const stormFilterBtn = $('#storm-filter-btn');
+      if (stormFilterBtn) {
+        stormFilterBtn.onclick = () => {
+          S.kpiFilter = 'yellow';
+          document.querySelectorAll('.kpi').forEach(k => k.setAttribute('aria-pressed', String(k.dataset.filter === S.kpiFilter)));
+          if (!$('#wall-shell').classList.contains('hidden')) setMode('console');
+          if (isMobile()) setMobileTab('queue');
+          renderQueue();
+          renderWall();
+          const qb = $('#queue');
+          if (qb) qb.scrollTop = 0;
+        };
+      }
+      const stormMuteBtn = $('#storm-mute-btn');
+      if (stormMuteBtn) {
+        stormMuteBtn.onclick = () => {
+          if (isYellowMuted()) unmuteYellow();
+          else muteYellow(YELLOW_MUTE_MS);
+        };
+      }
 
       // Header buttons
       $('#btn-sound').onclick = () => {
@@ -4419,7 +5562,12 @@
        12. Boot
        ========================================================== */
     function tickClock() {
-      $('#clock').textContent = fmtClock(new Date());
+      setText($('#clock'), fmtClock(new Date()));
+      updateCountdownDisplay();
+      if (isYellowMuted()) {
+        renderSoundBar();
+        if (yellowStorm.active) renderStormStrip();
+      }
     }
 
     async function boot() {
@@ -4435,22 +5583,33 @@
       bindControls();
       syncPlayBtn();
 
-      try {
+      setInterval(tickClock, 1000);
+      tickClock();
+
+      for (let fails = 0; ; fails++) try {
         await loadCameras();
+        break;
       } catch (e) {
         $('#queue').innerHTML = DEMO
           ? '<div class="empty">無法載入展示資料<br>demo/demo-data.json 讀取失敗</div>'
           : '<div class="empty">無法載入 cctv.json<br>請確認伺服器已啟動（python server.py）</div>';
         console.error(e);
-        return;
+        // Without the station list nothing is being watched, so say so and keep trying.
+        S.srcStatus.status.ok = false;
+        const waitMs = BACKOFF_SECS[Math.min(fails, BACKOFF_SECS.length - 1)] * 1000;
+        pollRetryAt = Date.now() + waitMs;
+        S.conn = { ...computeConnState(), detail: '測站清單讀不到，目前沒有監看任何測站。' };
+        renderConn();
+        await new Promise(resolve => {
+          const t = setTimeout(resolve, waitMs);
+          bootRetry = () => { clearTimeout(t); resolve(); };
+        });
+        bootRetry = null;
       }
+      $('#queue').textContent = '';
 
       await initMap();
       await poll();
-      restartPolling();
-
-      setInterval(tickClock, 1000);
-      tickClock();
 
       // Advance the detail-panel image loop independently of polling so the
       // playback speed does not change when the poll interval does.
