@@ -107,7 +107,7 @@
 │   └── alerts.yml                     # 5 條 Prometheus 告警規則
 ├── server.py                          # FastAPI 伺服器、/healthz、/metrics 與 API
 ├── yolo11m_seg_detectfromcctv_V3.PY   # 本機即時 CCTV YOLO11-seg 判釋主程式
-├── alert_logic.py                     # 判釋端純函式判定常數、岩塊追蹤與燈號邏輯
+├── alert_logic.py                     # 判釋端純函式判定常數、岩塊追蹤與燈號邏輯（須與判釋主程式同資料夾）
 ├── index.html                         # GitHub Pages 入口（導向 demo 監控台）
 ├── web_gis/
 │   ├── console.html                   # 值班監控台

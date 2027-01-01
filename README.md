@@ -5,7 +5,7 @@
 [![Docker Pulls](https://img.shields.io/docker/pulls/ymc0/debris-flow-monitoring)](https://hub.docker.com/r/ymc0/debris-flow-monitoring)
 [![GitHub Pages Demo](https://img.shields.io/badge/GitHub%20Pages-Live%20Demo-0284c7)](https://maochen-yang.github.io/debris-flow-monitoring/)
 
-抓取全台土石流觀測站的 CCTV 影像，用 YOLO11-seg 辨識清水、濁水、土石流與大型岩塊，依燈號規則排序後呈現在值班監控台，並透過 Prometheus 發出告警。
+抓取全台土石流觀測站的 CCTV 影像，用 YOLO11-seg 辨識清水、濁水、土石流與大型岩塊，依燈號規則排序後呈現在值班監控台，並提供 Prometheus 指標與告警規則。
 
 - **線上展示（免安裝）**：https://maochen-yang.github.io/debris-flow-monitoring/
   （使用虛構站點與合成影像，不會將任何真實地點標記為發生土石流）
@@ -125,6 +125,6 @@ GitHub Actions（[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)）�
 
 ## English Summary
 
-Real-time debris-flow monitoring over Taiwan's CCTV network using YOLO11-seg. A containerized FastAPI backend (`server.py`), operations console (`web_gis/console.html`), and Prometheus alerting stack (`monitoring/`) rank red/yellow/green alerts and record operator acknowledgements.
+Real-time debris-flow monitoring over Taiwan's CCTV network using YOLO11-seg. A containerized FastAPI backend (`server.py`), operations console (`web_gis/console.html`), and Prometheus metrics and alert rules (`monitoring/`) rank red/yellow/green alerts and record operator acknowledgements.
 
 Try the [live demo](https://maochen-yang.github.io/debris-flow-monitoring/) (fictional stations and synthetic frames only), or run `docker compose up -d --build` after copying `camera_status_demo.json` to `state/camera_status.json`. Details live in [docs/alert-hysteresis.md](docs/alert-hysteresis.md), [docs/deployment-migration.md](docs/deployment-migration.md), [docs/operations.md](docs/operations.md), and [docs/known-gaps.md](docs/known-gaps.md).
