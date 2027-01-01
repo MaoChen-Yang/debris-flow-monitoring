@@ -3,6 +3,7 @@ Debris Flow Monitoring API Server
 Production-ready version with enhanced error handling and features
 """
 import os
+import io
 import csv
 import hmac
 import json
@@ -52,6 +53,7 @@ MAX_UPLOAD_IMAGE_BYTES = 10 * 1024 * 1024   # 10 MB
 MAX_STATUS_BYTES = 10 * 1024 * 1024         # 10 MB
 MAX_TAIL_BYTES = 10 * 1024 * 1024           # 10 MB
 MAX_METRICS_POINTS = 5000
+METRICS_BACKUP_COUNT = 3
 JPEG_MAGIC_BYTES = b"\xff\xd8\xff"
 
 # Per-station staleness threshold for Prometheus debris_flow_cameras_stale (default 5 min)
@@ -376,21 +378,61 @@ def _metrics_path(camera: str) -> Path:
 @app.get("/api/metrics/{camera}")
 def get_metrics(camera: str, hours: float = 24.0, max_points: int = 720):
     """
-    Per-camera detection history, read from the CSV the detector already writes.
+    Per-camera detection history, merged from the active CSV and rotated backups.
 
-    Without this the dashboard can only chart what it observed since the page
-    was opened, which resets on every refresh. All 63 files together are ~4 MB,
-    so this stays cheap.
+    Reads <camera>.csv together with existing .1..METRICS_BACKUP_COUNT backups
+    (each capped at ~5 MB by the detector; up to ~20 MB per station, ~1.26 GB
+    across 63 stations). Backup files whose mtime predates the cutoff are skipped
+    without opening, and files are deduplicated by (st_dev, st_ino) via fstat so
+    a rotation mid-read neither drops nor duplicates a file.
     """
-    path = _metrics_path(camera)
-    if not path.exists():
-        return {"camera": camera, "points": [], "truncated": False}
-
+    current_path = _metrics_path(camera)
     cutoff = datetime.now() - timedelta(hours=max(0.1, min(hours, 24 * 14)))
-    rows = []
-    try:
-        with open(path, "r", encoding="utf-8", newline="") as f:
-            for row in csv.DictReader(f):
+    cutoff_ts = cutoff.timestamp()
+
+    candidates = [
+        (current_path, True),
+        *(
+            (current_path.with_name(f"{current_path.name}.{idx}"), False)
+            for idx in range(1, METRICS_BACKUP_COUNT + 1)
+        ),
+    ]
+
+    row_chunks = []
+    seen_ids = set()
+    for candidate, is_current in candidates:
+        if not is_current:
+            try:
+                st_pre = candidate.stat()
+            except FileNotFoundError:
+                continue
+            except OSError as e:
+                logger.warning(f"metrics backup stat failed for {candidate.name}: {e}")
+                continue
+            if st_pre.st_mtime < cutoff_ts:
+                continue
+        try:
+            with open(candidate, "r", encoding="utf-8", newline="") as f:
+                st = os.fstat(f.fileno())
+                file_id = (st.st_dev, st.st_ino)
+                if st.st_ino != 0 and file_id in seen_ids:
+                    continue
+                content = f.read()
+            if st.st_ino != 0:
+                seen_ids.add(file_id)
+        except FileNotFoundError:
+            continue
+        except (OSError, UnicodeDecodeError) as e:
+            if is_current:
+                logger.error(f"metrics read failed for {camera}: {e}")
+                raise HTTPException(status_code=500, detail="Cannot read metrics")
+            logger.warning(f"metrics backup read failed for {candidate.name}: {e}")
+            continue
+
+        # Parse after closing so the file handle is held as briefly as possible.
+        chunk = []
+        try:
+            for row in csv.DictReader(io.StringIO(content)):
                 ts = row.get("timestamp")
                 if not ts:
                     continue
@@ -400,10 +442,22 @@ def get_metrics(camera: str, hours: float = 24.0, max_points: int = 720):
                     continue          # one unparseable row must not kill the series
                 if t < cutoff:
                     continue
-                rows.append((t, row))
-    except OSError as e:
-        logger.error(f"metrics read failed for {camera}: {e}")
-        raise HTTPException(status_code=500, detail="Cannot read metrics")
+                chunk.append((t, row))
+        except csv.Error as e:
+            if is_current:
+                logger.error(f"metrics parse failed for {camera}: {e}")
+                raise HTTPException(status_code=500, detail="Cannot read metrics")
+            logger.warning(f"metrics backup parse failed for {candidate.name}: {e}")
+            continue
+        row_chunks.append(chunk)
+
+    rows = []
+    for chunk in reversed(row_chunks):
+        rows.extend(chunk)
+    rows.sort(key=lambda item: item[0])
+
+    if not rows:
+        return {"camera": camera, "points": [], "truncated": False}
 
     # Downsample, but never drop a row where the alert level changed — those are
     # the only rows an operator actually looks for in a long series.

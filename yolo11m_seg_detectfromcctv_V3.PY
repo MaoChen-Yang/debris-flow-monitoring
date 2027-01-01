@@ -244,6 +244,8 @@ EVENTS_JSONL = str(LOG_DIR / 'events.jsonl')
 EVENTS_MAX_BYTES = 10_000_000
 EVENTS_BACKUP_COUNT = 5
 METRICS_DIR  = 'logs/metrics'
+METRICS_MAX_BYTES = 5_000_000
+METRICS_BACKUP_COUNT = 3
 os.makedirs(METRICS_DIR, exist_ok=True)
 events_lock  = threading.Lock()
 metrics_lock = threading.Lock()
@@ -274,11 +276,32 @@ def log_event(event: str, cam: str, **payload):
         with open(EVENTS_JSONL, 'a', encoding='utf-8') as f:
             f.write(line)
 
+def _rotate_metrics_if_needed(path: str):
+    """Rotate a station metrics CSV under metrics_lock when it reaches METRICS_MAX_BYTES."""
+    if not os.path.exists(path):
+        return
+    try:
+        if os.path.getsize(path) < METRICS_MAX_BYTES:
+            return
+        # Find the first empty slot in .1..METRICS_BACKUP_COUNT so a failed
+        # rename leaves a gap instead of shifting backups away on every retry.
+        k = METRICS_BACKUP_COUNT
+        for idx in range(1, METRICS_BACKUP_COUNT + 1):
+            if not os.path.exists(f'{path}.{idx}'):
+                k = idx
+                break
+        for idx in range(k - 1, 0, -1):
+            os.replace(f'{path}.{idx}', f'{path}.{idx + 1}')
+        os.replace(path, f'{path}.1')
+    except OSError as e:
+        log.warning(f'rotate {path} failed: {e}')
+
 def append_metrics(cam: str, timestamp: str, prop: dict, conf: dict, alert: str, y_reason: str, r_reason: str):
     path = os.path.join(METRICS_DIR, f'{cam}.csv')
     hdr = ['timestamp'] + [f'{k}_prop' for k in LABELS] + [f'{k}_conf' for k in LABELS] + ['alert','yellowReason','redReason']
     row = [timestamp] + [prop.get(k,0) for k in LABELS] + [conf.get(k,0) for k in LABELS] + [alert, y_reason, r_reason]
     with metrics_lock:
+        _rotate_metrics_if_needed(path)
         newfile = not os.path.exists(path)
         with open(path, 'a', newline='', encoding='utf-8') as f:
             w = csv.writer(f)
