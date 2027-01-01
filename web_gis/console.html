@@ -129,6 +129,12 @@
 
     button, input, select { font: inherit; color: inherit; }
     button { cursor: pointer; }
+    :focus:not(:focus-visible) { outline: none; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
     ::-webkit-scrollbar { width: 10px; height: 10px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 6px; }
@@ -256,6 +262,28 @@
     }
     .icon-btn:hover { background: var(--bg-hover); color: var(--fg-0); }
     .icon-btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    #btn-sound.muted-labeled {
+      width: auto; padding: 0 .5rem;
+      display: inline-flex; align-items: center; gap: .28rem;
+      font-size: .72rem; font-weight: 700; white-space: nowrap;
+    }
+    .sound-muted-lbl { font-size: .72rem; font-weight: 700; line-height: 1; }
+
+    .sound-bar {
+      flex: 0 0 auto; z-index: 35;
+      display: flex; align-items: center; justify-content: center;
+      gap: .6rem; flex-wrap: wrap;
+      padding: .34rem .75rem;
+      background: var(--bg-2); border-bottom: 1px solid var(--yellow);
+      color: var(--fg-0); font-size: .78rem; line-height: 1.3;
+    }
+    .sound-bar .sb-msg { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; color: var(--yellow); }
+    .sound-bar .sb-btn {
+      padding: .22rem .6rem; border-radius: 7px; font-size: .74rem; font-weight: 700;
+      background: var(--bg-3); border: 1px solid var(--line-strong); color: var(--fg-0);
+    }
+    .sound-bar .sb-btn:hover { background: var(--bg-hover); }
+    .sound-bar .sb-btn.primary { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
     /* ============================================================
        Settings popover
@@ -316,7 +344,7 @@
       flex: 1; padding: .5rem .7rem; background: var(--bg-2); border: 1px solid var(--line);
       border-radius: var(--radius); font-size: .84rem;
     }
-    .search:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+    .search:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
     .search::placeholder { color: var(--fg-3); }
     .mini-btn {
       padding: .5rem .6rem; background: var(--bg-2); border: 1px solid var(--line);
@@ -331,11 +359,11 @@
     .queue-list { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding: .5rem; }
 
     .sec-head {
-      display: flex; align-items: center; gap: .5rem;
+      display: flex; align-items: center; gap: .5rem; width: 100%; border: 0; text-align: left;
       padding: .45rem .55rem; margin: .5rem 0 .35rem;
       font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
       color: var(--fg-2); border-radius: 8px; background: var(--bg-2);
-      position: sticky; top: -.5rem; z-index: 5;
+      position: sticky; top: -.5rem; z-index: 5; cursor: pointer;
     }
     .sec-head:first-child { margin-top: 0; }
     .sec-head .n { margin-left: auto; font-family: var(--mono); font-size: .8rem; color: var(--fg-1); }
@@ -343,41 +371,45 @@
     .sec-head.s-yellow { color: var(--yellow); background: var(--yellow-dim); }
     .sec-head.s-offline { color: var(--gray); background: var(--gray-dim); }
     .sec-head.s-green { color: var(--green); background: var(--green-dim); }
-    .sec-head .caret { transition: transform .18s; }
+    .sec-head .caret { transition: transform .18s; display: inline-flex; }
     .sec-head.collapsed .caret { transform: rotate(-90deg); }
 
     .q-row {
       display: grid; grid-template-columns: 3px 4.6rem minmax(0, 1fr) auto;
-      gap: .55rem; align-items: center;
+      gap: .55rem; align-items: center; width: 100%; text-align: left;
       padding: .5rem .55rem .5rem .35rem; margin-bottom: .3rem;
       background: var(--bg-2); border: 1px solid transparent; border-radius: var(--radius);
       cursor: pointer; transition: background .12s, border-color .12s;
     }
     .q-row:hover { background: var(--bg-hover); }
     .q-row.sel { border-color: var(--accent); background: var(--accent-dim); }
-    .q-bar { align-self: stretch; border-radius: 3px; background: var(--gray); }
+    .q-bar { display: block; align-self: stretch; border-radius: 3px; background: var(--gray); }
     .q-row.a-red .q-bar { background: var(--red); }
     .q-row.a-yellow .q-bar { background: var(--yellow); }
     .q-row.a-green .q-bar { background: var(--green); }
+    .q-row.a-offline .q-bar { background: var(--gray); }
     .q-row.a-red { box-shadow: inset 0 0 0 1px var(--red-dim); }
 
     .q-thumb {
+      display: block;
       width: 4.6rem; height: 2.9rem; border-radius: 6px; overflow: hidden;
       background: var(--bg-3); position: relative; flex: 0 0 auto;
     }
     .q-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .q-thumb .ph { position: absolute; inset: 0; display: grid; place-items: center; font-size: .9rem; color: var(--fg-3); }
-    .q-main { min-width: 0; }
-    .q-name { font-size: .87rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .q-meta { font-size: .7rem; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .q-cls { font-size: .71rem; color: var(--fg-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .08rem; }
-    .q-reason { font-size: .72rem; color: var(--yellow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .q-main { display: block; min-width: 0; }
+    .q-name { display: block; font-size: .87rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .q-meta { display: block; font-size: .7rem; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .q-cls { display: block; font-size: .71rem; color: var(--fg-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .08rem; }
+    .q-reason { display: block; font-size: .72rem; color: var(--yellow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .q-row.a-red .q-reason { color: var(--red); }
+    .q-row.a-offline .q-reason { color: var(--fg-2); }
     .q-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: .16rem; }
     .q-age { font-size: .68rem; color: var(--fg-3); font-family: var(--mono); }
     .q-time { font-size: .64rem; color: var(--fg-3); font-family: var(--mono); }
     .q-age.stale { color: var(--yellow); }
     .q-age.offline { color: var(--red); }
+    .q-row.a-offline .q-age.offline { color: var(--gray); }
 
     .badge {
       display: inline-flex; align-items: center; gap: .25rem;
@@ -557,7 +589,7 @@
     .feed-body { flex: 1; overflow-y: auto; padding: .25rem .5rem .5rem; }
     .ev {
       display: grid; grid-template-columns: 4.4rem auto minmax(6.5rem, auto) minmax(0, 1fr) auto;
-      gap: .55rem; align-items: center;
+      gap: .55rem; align-items: center; width: 100%; border: 0; background: transparent; text-align: left;
       padding: .34rem .5rem; border-radius: 7px; font-size: .78rem; cursor: pointer;
     }
     .ev:hover { background: var(--bg-2); }
@@ -572,28 +604,39 @@
     /* ============================================================
        Detail panel
        ============================================================ */
-    .detail-body { flex: 1 1 auto; overflow-y: auto; }
-    .d-head { padding: .8rem .85rem .6rem; border-bottom: 1px solid var(--line); }
+    .detail-body { flex: 1 1 auto; overflow-y: auto; position: relative; }
+    .d-head { padding: .65rem .85rem .45rem; border-bottom: 1px solid var(--line); }
     .d-name { font-size: 1.05rem; font-weight: 700; line-height: 1.3; }
     .d-name a { color: inherit; text-decoration: none; }
     .d-name a:hover { color: var(--accent); text-decoration: underline; }
-    .d-loc { font-size: .74rem; color: var(--fg-3); margin-top: .15rem; }
+    .d-loc { font-size: .74rem; color: var(--fg-3); margin-top: .12rem; }
 
+    .d-sticky {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg-1);
+      padding: .48rem .85rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: .6rem;
+    }
     .d-status {
-      display: flex; align-items: center; gap: .7rem;
-      margin: .7rem .85rem; padding: .7rem .8rem; border-radius: var(--radius-lg);
+      display: flex; align-items: center; gap: .58rem;
+      margin: 0; padding: .46rem .68rem; border-radius: var(--radius);
       background: var(--bg-2); border-left: 4px solid var(--gray);
     }
     .d-status.a-red { background: var(--red-dim); border-color: var(--red); }
     .d-status.a-yellow { background: var(--yellow-dim); border-color: var(--yellow); }
     .d-status.a-green { background: var(--green-dim); border-color: var(--green); }
-    .d-status .s-icon { font-size: 1.5rem; }
+    .d-status.a-offline { background: var(--gray-dim); border-color: var(--gray); }
+    .d-status .s-icon { font-size: 1.3rem; flex: 0 0 auto; display: inline-flex; }
     .d-status .s-txt { flex: 1; min-width: 0; }
-    .d-status .s-lv { font-size: 1rem; font-weight: 800; }
+    .d-status .s-lv { font-size: .92rem; font-weight: 800; line-height: 1.22; }
     .d-status.a-red .s-lv { color: var(--red); }
     .d-status.a-yellow .s-lv { color: var(--yellow); }
     .d-status.a-green .s-lv { color: var(--green); }
-    .d-status .s-sub { font-size: .74rem; color: var(--fg-2); }
+    .d-status.a-offline .s-lv, .d-status.a-offline .s-icon { color: var(--gray); }
+    .d-status .s-sub { font-size: .7rem; color: var(--fg-2); line-height: 1.32; margin-top: .12rem; }
+    .d-primary-actions { display: flex; gap: .4rem; margin-top: .42rem; }
+    .d-primary-actions .act { flex: 1 1 0; padding: .44rem .6rem; }
 
     .frame { position: relative; margin: 0 .85rem; border-radius: var(--radius); overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
     .frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -634,9 +677,9 @@
     .chart-box canvas { width: 100%; height: 100%; display: block; }
     .legend { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
     .lg-chip {
-      display: flex; align-items: center; gap: .3rem; padding: .16rem .45rem;
+      display: inline-flex; align-items: center; gap: .3rem; padding: .16rem .45rem;
       border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line);
-      font-size: .68rem; color: var(--fg-2);
+      font-size: .68rem; color: var(--fg-2); cursor: pointer;
     }
     .lg-chip.off { opacity: .38; }
     .lg-chip .sw { width: .55rem; height: .55rem; border-radius: 50%; }
@@ -665,6 +708,7 @@
       display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); gap: .7rem; align-content: start;
     }
     .tile {
+      display: block; width: 100%; padding: 0; text-align: left;
       background: var(--bg-2); border: 2px solid var(--line); border-radius: var(--radius);
       overflow: hidden; cursor: pointer; transition: transform .12s, border-color .12s;
     }
@@ -672,46 +716,74 @@
     .tile.a-red { border-color: var(--red); box-shadow: 0 0 0 1px var(--red-dim), 0 0 20px var(--red-dim); }
     .tile.a-yellow { border-color: var(--yellow); }
     .tile.a-green { border-color: var(--line); }
+    .tile.a-offline { border-style: dashed; border-color: var(--gray); }
     .tile.link-offline { border-style: dashed; border-color: var(--gray); }
-    .tile-img { position: relative; aspect-ratio: 4 / 3; background: #000; }
+    .tile-img { display: block; position: relative; aspect-ratio: 4 / 3; background: #000; }
     .tile-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .tile-img .ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--fg-3); background: var(--bg-3); font-size: .78rem; }
     .tile-img .t-lv { position: absolute; top: .3rem; right: .3rem; }
     .tile-img .t-age { position: absolute; bottom: .3rem; right: .35rem; background: rgba(0, 0, 0, .65); color: #cbd5e1; padding: .08rem .3rem; border-radius: 4px; font-size: .62rem; font-family: var(--mono); }
-    .tile-cap { padding: .4rem .5rem; }
-    .tile-name { font-size: .8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tile-sub { font-size: .66rem; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile-cap { display: block; padding: .4rem .5rem; }
+    .tile-name { display: block; font-size: .8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile-sub { display: block; font-size: .66rem; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tile.a-red .tile-name { color: var(--red); }
 
     /* ============================================================
        Toasts
+       Anchored at bottom-center so it never obscures the header, queue search,
+       or sticky confirm button in the detail panel.
        ============================================================ */
-    .toasts { position: fixed; top: calc(var(--header-h) + .6rem); right: .9rem; z-index: 90; display: flex; flex-direction: column; gap: .5rem; width: 21rem; }
+    .toasts {
+      position: fixed; bottom: .9rem; left: 50%; transform: translateX(-50%);
+      z-index: 90; display: flex; flex-direction: column; gap: .38rem;
+      width: min(21.5rem, calc(100vw - 1.5rem));
+      pointer-events: none;
+    }
+    .toasts > * { pointer-events: auto; }
+    .toast-list { display: flex; flex-direction: column; gap: .38rem; }
     .toast {
+      display: block; width: 100%; text-align: left;
       background: var(--bg-1); border: 1px solid var(--red); border-left-width: 5px;
-      border-radius: var(--radius); box-shadow: var(--shadow); padding: .7rem .8rem; cursor: pointer;
-      animation: slideIn .25s ease-out;
+      border-radius: var(--radius); box-shadow: var(--shadow); padding: .48rem .7rem; cursor: pointer;
+      animation: slideIn .2s ease-out;
     }
     .toast.lv-yellow { border-color: var(--yellow); }
-    .toast .t-head { display: flex; align-items: center; gap: .4rem; font-size: .82rem; font-weight: 700; color: var(--red); }
+    .toast .t-head { display: flex; align-items: center; gap: .38rem; font-size: .78rem; font-weight: 700; color: var(--red); }
     .toast.lv-yellow .t-head { color: var(--yellow); }
-    .toast .t-body { font-size: .74rem; color: var(--fg-2); margin-top: .2rem; }
-    @keyframes slideIn { from { transform: translateX(110%); opacity: 0; } to { transform: none; opacity: 1; } }
+    .toast .t-body { display: block; font-size: .72rem; color: var(--fg-2); margin-top: .14rem; line-height: 1.3; }
+    .toast .t-reason { display: block; color: var(--fg-1); margin-top: .08rem; }
+    .toast-more, .toast-toggle {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: .35rem;
+      padding: .36rem .65rem; border-radius: var(--radius);
+      background: var(--bg-1); border: 1px solid var(--line-strong); color: var(--fg-1);
+      font-size: .74rem; font-weight: 700; box-shadow: var(--shadow);
+    }
+    .toast-more { border-color: var(--red); color: var(--red); }
+    .toast-more:hover, .toast-toggle:hover { background: var(--bg-hover); }
+    .toast-toggle { display: none; border-color: var(--red); justify-content: space-between; }
+    @keyframes slideIn { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 
     .banner {
-      position: fixed; top: calc(var(--header-h) + .6rem); left: 50%; transform: translateX(-50%);
-      z-index: 95; background: var(--red); color: #fff; padding: .5rem 1rem;
-      border-radius: 999px; font-size: .82rem; font-weight: 700; box-shadow: var(--shadow);
+      flex: 0 0 auto; z-index: 36;
+      background: var(--red); color: #fff; padding: .42rem 1rem;
+      font-size: .8rem; font-weight: 700; text-align: center;
+      border-bottom: 1px solid rgba(0, 0, 0, .2);
     }
 
     /* ============================================================
        Acknowledgement sheet
        Bottom sheet on narrow screens, centred dialog on wide ones.
        ============================================================ */
-    .sheet-back {
-      position: fixed; inset: 0; z-index: 120;
-      background: rgba(0, 0, 0, .55);
+    dialog.sheet-dialog {
+      padding: 0; border: 0; background: transparent; color: inherit;
+      width: 100%; max-width: 100%; height: 100%; max-height: 100%;
+      overflow: visible;
+    }
+    dialog.sheet-dialog[open] {
       display: flex; align-items: flex-end; justify-content: center;
+    }
+    dialog.sheet-dialog::backdrop {
+      background: rgba(0, 0, 0, .55);
     }
     .sheet {
       width: min(30rem, 100%); max-height: 88vh; overflow-y: auto;
@@ -722,7 +794,7 @@
     }
     @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
     @media (min-width: 700px) {
-      .sheet-back { align-items: center; }
+      dialog.sheet-dialog[open] { align-items: center; }
       .sheet { border-radius: var(--radius-lg); animation: none; }
     }
     .sheet-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
@@ -893,13 +965,22 @@
       .ev .ev-msg { grid-area: msg; white-space: normal; }
       .ev .ev-ack { grid-area: ack; }
       .act, .mini-btn, .search { min-height: 2.8rem; }
+      .d-primary-actions .act { min-height: 2.55rem; }
       .reason { min-height: 2.9rem; }
       .sec-head { padding: .6rem .55rem; }
       .feed { --feed-h: 10.5rem; }
       .map-legend { display: none; }
       .map-note { display: none; }
-      .toasts { width: auto; left: .6rem; right: .6rem; top: 6.4rem; }
-      .banner { left: .6rem; right: .6rem; top: 6.4rem; transform: none; text-align: center; font-size: .74rem; }
+      .toasts {
+        width: auto; left: .5rem; right: .5rem; top: auto; transform: none;
+        bottom: calc(3.75rem + env(safe-area-inset-bottom));
+        max-height: calc(33vh - 8px);
+      }
+      .toasts .toast-toggle { display: flex; }
+      .toasts.mobile-collapsed .toast-list,
+      .toasts.mobile-collapsed .toast-more { display: none; }
+      .toasts:not(.mobile-collapsed) .toast-list { max-height: calc(33vh - 56px); overflow-y: auto; }
+      .banner { font-size: .74rem; padding: .35rem .6rem; }
       .popover { left: .6rem; right: .6rem; top: calc(100% + .25rem); width: auto; max-height: 76vh; overflow-y: auto; }
       .d-actions .act { flex: 1 1 45%; }
     }
@@ -991,14 +1072,14 @@
           <span id="data-age">尚未取得資料</span>
         </div>
       </div>
-      <div class="tabs" id="tabs">
-        <button class="tab active" data-mode="console">監控台</button>
-        <button class="tab" data-mode="wall">影像牆</button>
-        <button class="tab" data-mode="map">全圖</button>
+      <div class="tabs" id="tabs" role="tablist" aria-label="檢視模式">
+        <button type="button" class="tab active" data-mode="console" role="tab" aria-selected="true">監控台</button>
+        <button type="button" class="tab" data-mode="wall" role="tab" aria-selected="false">影像牆</button>
+        <button type="button" class="tab" data-mode="map" role="tab" aria-selected="false">全圖</button>
       </div>
-      <button class="icon-btn" id="btn-sound" title="警報音效 (M)" aria-label="警報音效"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell-off"/></svg></button>
-      <button class="icon-btn" id="btn-settings" title="設定" aria-label="設定"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg></button>
-      <button class="icon-btn" id="btn-full" title="全螢幕 (F)" aria-label="全螢幕"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg></button>
+      <button type="button" class="icon-btn" id="btn-sound" title="警報音效 (M)" aria-label="警報音效" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell-off"/></svg><span class="sound-muted-lbl hidden" id="sound-muted-lbl">靜音</span></button>
+      <button type="button" class="icon-btn" id="btn-settings" title="設定" aria-label="設定" aria-expanded="false" aria-controls="settings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      <button type="button" class="icon-btn" id="btn-full" title="全螢幕 (F)" aria-label="全螢幕" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg></button>
     </div>
 
     <!-- ===================== SETTINGS ===================== -->
@@ -1007,57 +1088,64 @@
       <div class="set-row">
         <label>畫面比例<span class="hint">大螢幕請調大</span></label>
         <div class="seg" id="seg-zoom">
-          <button data-v="md">中</button><button data-v="lg">大</button><button data-v="xl">特大</button>
+          <button type="button" data-v="md">中</button><button type="button" data-v="lg">大</button><button type="button" data-v="xl">特大</button>
         </div>
       </div>
       <div class="set-row">
         <label>佈景</label>
         <div class="seg" id="seg-theme">
-          <button data-v="dark">深色</button><button data-v="light">亮色</button>
+          <button type="button" data-v="dark">深色</button><button type="button" data-v="light">亮色</button>
         </div>
       </div>
       <div class="set-row">
         <label>地圖底圖<span class="hint">斷網自動退回離線圖</span></label>
         <div class="seg" id="seg-base">
-          <button data-v="emap">電子地圖</button><button data-v="photo2">正射影像</button><button data-v="svg">離線圖</button>
+          <button type="button" data-v="emap">電子地圖</button><button type="button" data-v="photo2">正射影像</button><button type="button" data-v="svg">離線圖</button>
         </div>
       </div>
       <div class="set-row">
-        <label>顯示原始影像<span class="hint">關閉時顯示 AI 標註結果</span></label>
-        <button class="switch" id="sw-raw"></button>
+        <label for="sw-raw">顯示原始影像<span class="hint">關閉時顯示 AI 標註結果</span></label>
+        <button type="button" class="switch" id="sw-raw" role="switch" aria-checked="false" aria-label="顯示原始影像"></button>
       </div>
 
       <div class="pop-divider"></div>
       <h3>測站健康判定</h3>
       <div class="set-row">
-        <label>回報變慢門檻<span class="hint">該站自身回報間隔的倍數</span></label>
+        <label for="in-stale">回報變慢門檻<span class="hint">該站自身回報間隔的倍數</span></label>
         <div><input class="num-in" type="number" id="in-stale" min="2" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">倍</span></div>
       </div>
       <div class="set-row">
-        <label>無回報門檻<span class="hint">同上，超過即視為停止回報</span></label>
+        <label for="in-offline">無回報門檻<span class="hint">同上，超過即視為停止回報</span></label>
         <div><input class="num-in" type="number" id="in-offline" min="3" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">倍</span></div>
       </div>
       <div class="set-row">
-        <label>更新頻率</label>
+        <label for="in-poll">更新頻率</label>
         <div><input class="num-in" type="number" id="in-poll" min="2" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">秒</span></div>
       </div>
 
       <div class="pop-divider"></div>
       <h3>提示</h3>
       <div class="set-row">
-        <label>新警報音效</label>
-        <button class="switch" id="sw-sound"></button>
+        <label for="sw-sound">新警報音效</label>
+        <button type="button" class="switch" id="sw-sound" role="switch" aria-checked="false" aria-label="新警報音效"></button>
       </div>
       <div class="set-row">
-        <label>桌面通知<span class="hint">需瀏覽器授權</span></label>
-        <button class="switch" id="sw-notify"></button>
+        <label for="sw-notify">桌面通知<span class="hint">需瀏覽器授權</span></label>
+        <button type="button" class="switch" id="sw-notify" role="switch" aria-checked="false" aria-label="桌面通知"></button>
       </div>
 
       <div class="pop-divider"></div>
-      <button class="link-btn" id="btn-export"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg> 匯出目前狀態 CSV</button><br>
-      <button class="link-btn" id="btn-reset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reset"/></svg> 重設所有設定</button>
+      <button type="button" class="link-btn" id="btn-export"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg> 匯出目前狀態 CSV</button><br>
+      <button type="button" class="link-btn" id="btn-reset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reset"/></svg> 重設所有設定</button>
     </div>
   </header>
+
+  <!-- Non-blocking alert sound status strip (hidden in demo mode) -->
+  <div class="sound-bar hidden" id="sound-bar" role="region" aria-label="警報音效狀態">
+    <span class="sb-msg" id="sound-bar-msg">警報音效未開啟</span>
+    <button type="button" class="sb-btn primary" id="btn-sound-enable">開啟音效</button>
+    <button type="button" class="sb-btn" id="btn-sound-mute">本次保持靜音</button>
+  </div>
 
   <!-- Mobile summary strip: keeps total count, last inference time and freshness legible on narrow screens. -->
   <div class="mobile-summary" id="mobile-summary">
@@ -1082,7 +1170,7 @@
       </div>
       <div class="search-wrap">
         <input class="search" id="q-search" type="text" placeholder="搜尋名稱 / 縣市 / 行政區　( / )">
-        <button class="mini-btn on" id="btn-abnormal" title="只顯示需要注意的相機">異常優先</button>
+        <button type="button" class="mini-btn on" id="btn-abnormal" aria-pressed="true" title="只顯示需要注意的相機">異常優先</button>
       </div>
       <div class="queue-list" id="queue"></div>
       <div class="resizer r-right" data-target="queue"></div>
@@ -1117,10 +1205,10 @@
         <div class="map-note hidden" id="map-note">離線 SVG 台灣測站分布圖 · 潛勢溪流：農村水保署 115年度</div>
         <div class="map-legend">
           <div class="lg-title">測站燈號</div>
-          <div class="lg-item"><span class="lg-dot" style="background:var(--red)"></span>紅燈：偵測到土石流</div>
+          <div class="lg-item"><span class="lg-dot" style="background:var(--red)"></span>紅燈：偵測到土石流（失聯仍維持紅點）</div>
           <div class="lg-item"><span class="lg-dot" style="background:var(--yellow)"></span>黃燈：濁流／異常徵兆</div>
           <div class="lg-item"><span class="lg-dot" style="background:var(--green)"></span>綠燈：正常</div>
-          <div class="lg-item"><span class="lg-dot" style="background:var(--gray);border-style:dashed"></span>灰：停更／離線</div>
+          <div class="lg-item"><span class="lg-dot" style="background:var(--gray);border-style:dashed"></span>灰：無回報／抓取失敗（非紅燈）</div>
           <div class="lg-div"></div>
           <div class="lg-title">潛勢溪流風險（115年度）</div>
           <div class="lg-item"><span class="lg-line" style="border-top-color:#ef4444"></span>高風險</div>
@@ -1136,8 +1224,8 @@
           <h2>事件時間軸</h2>
           <span class="chip" id="ev-count">0</span>
           <span style="flex:1"></span>
-          <button class="mini-btn" id="btn-clear-ev">清除</button>
-          <button class="icon-btn" id="btn-feed" aria-label="收合或展開事件時間軸" style="width:1.8rem;height:1.8rem;font-size:.8rem"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+          <button type="button" class="mini-btn" id="btn-clear-ev">清除</button>
+          <button type="button" class="icon-btn" id="btn-feed" aria-expanded="true" aria-label="收合或展開事件時間軸" style="width:1.8rem;height:1.8rem;font-size:.8rem"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
         </div>
         <div class="feed-body" id="feed-body">
           <div class="empty" style="padding:1rem">本次連線尚未偵測到燈號變化</div>
@@ -1163,7 +1251,7 @@
   <div class="wall-shell hidden" id="wall-shell">
     <div class="wall-bar">
       <input class="search" id="w-search" type="text" placeholder="搜尋攝影機…" style="max-width:22rem">
-      <button class="mini-btn on" id="w-abnormal">異常優先</button>
+      <button type="button" class="mini-btn on" id="w-abnormal" aria-pressed="true">異常優先</button>
       <span style="flex:1"></span>
       <span style="font-size:.72rem;color:var(--fg-3)">磚塊大小</span>
       <div class="seg" id="seg-tile">
@@ -1176,23 +1264,25 @@
   <!-- Mobile navigation. Lands on 警報 because the first question someone
        opens this on a phone to answer is "is anything wrong right now", not
        "where are the cameras". -->
-  <nav class="mtabs" id="mtabs">
-    <button class="mtab active" data-mtab="queue">
+  <nav class="mtabs" id="mtabs" aria-label="行動版檢視切換">
+    <button type="button" class="mtab active" data-mtab="queue" aria-current="page">
       <span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warning"/></svg></span><span>警報</span><span class="mt-badge zero" id="mt-badge">0</span>
     </button>
-    <button class="mtab" data-mtab="map"><span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg></span><span>地圖</span></button>
-    <button class="mtab" data-mtab="detail"><span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg></span><span>詳情</span></button>
+    <button type="button" class="mtab" data-mtab="map"><span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg></span><span>地圖</span></button>
+    <button type="button" class="mtab" data-mtab="detail"><span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg></span><span>詳情</span></button>
   </nav>
 
-  <div class="toasts" id="toasts"></div>
+  <div class="toasts hidden" id="toasts" aria-label="警報提示"></div>
+  <div class="sr-only" id="live-red" role="alert" aria-live="assertive" aria-atomic="false"></div>
+  <div class="sr-only" id="live-yellow" role="status" aria-live="polite" aria-atomic="false"></div>
 
-  <!-- Acknowledgement sheet. Deliberately a deliberate action: it writes a
-       named, reasoned record that outlives the session. -->
-  <div class="sheet-back hidden" id="ack-back">
-    <div class="sheet" id="ack-sheet" role="dialog" aria-modal="true" aria-labelledby="ack-title">
+  <!-- Acknowledgement dialog. Uses native <dialog>.showModal() for focus trap,
+       inert backdrop, and Escape handling. -->
+  <dialog class="sheet-dialog" id="ack-dialog" aria-labelledby="ack-title">
+    <div class="sheet" id="ack-sheet">
       <div class="sheet-head">
         <h3 id="ack-title">確認警報</h3>
-        <button class="icon-btn" id="ack-x" aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-status-x"/></svg></button>
+        <button type="button" class="icon-btn" id="ack-x" aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-status-x"/></svg></button>
       </div>
       <div class="sheet-cam" id="ack-cam"></div>
       <div class="sheet-note hidden" id="ack-note"></div>
@@ -1204,13 +1294,13 @@
       <div class="reasons" id="ack-reasons"></div>
       <textarea class="search hidden" id="ack-text" rows="2" maxlength="500" placeholder="請說明…"></textarea>
 
-      <div class="sheet-err hidden" id="ack-err"></div>
+      <div class="sheet-err hidden" id="ack-err" role="alert"></div>
       <div class="sheet-actions">
-        <button class="act" id="ack-cancel">取消</button>
-        <button class="act primary" id="ack-ok">送出</button>
+        <button type="button" class="act" id="ack-cancel">取消</button>
+        <button type="button" class="act primary" id="ack-ok">送出</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <script>
     'use strict';
@@ -1306,9 +1396,30 @@
       pollFails: 0,
       frame: { seq: [], idx: 0, playing: true },
       chartVis: Object.fromEntries(LABELS.map(l => [l, true])),
-      showLabels: cfg.labels
+      showLabels: cfg.labels,
+      activeAlerts: new Map(),  // key -> { key, cam, alert, eventKey, reason, county, district, ts, expiresAt }
+      mobileToastCollapsed: true
     };
     const MAX_EVENTS = 200;
+    const SOUND_MUTE_SS = 'dfm.soundMutedSession';
+    let audioUnlocked = false;
+
+    function isSoundMutedSession() {
+      try { return sessionStorage.getItem(SOUND_MUTE_SS) === '1'; } catch (e) { return false; }
+    }
+    function setSoundMutedSession(muted) {
+      try {
+        if (muted) sessionStorage.setItem(SOUND_MUTE_SS, '1');
+        else sessionStorage.removeItem(SOUND_MUTE_SS);
+      } catch (e) { }
+    }
+    function isOfflineDisplay(vm) {
+      return (vm.link === 'nodata' || vm.link === 'fail') && !(vm.alert === 'red' && !vm.cleared);
+    }
+    function lastAlertText(vm) {
+      const lv = ALERT_BADGE_TW[vm.alert] || vm.alert;
+      return `最後燈號：${lv}，${vm.ageSec != null ? fmtAge(vm.ageSec) : '無時間紀錄'}`;
+    }
 
     let map;
     let pollTimer = null, frameTimer = null, audioCtx = null;
@@ -1742,6 +1853,14 @@
        5. Event derivation, sound, notifications
        ========================================================== */
     const SEV = { green: 0, unknown: 0, yellow: 1, red: 2 };
+    const YELLOW_TOAST_MS = 15000;
+    const MAX_TOASTS = 4;
+    const toastTimers = new Map();
+    const toastBtnCache = new Map();
+
+    function alertToastKey(vm) {
+      return `${vm.name}|${vm.alert}|${vm.eventKey || vm.alert}`;
+    }
 
     function detectTransitions(view) {
       const first = S.prevAlert.size === 0;
@@ -1780,10 +1899,184 @@
       }
 
       if (escalations.length) {
-        const worst = escalations.some(v => v.alert === 'red') ? 'red' : 'yellow';
-        alarm(worst);
-        escalations.slice(0, 4).forEach(v => toast(v));
-        notify(escalations, worst);
+        const fresh = [];
+        const now = Date.now();
+        for (const vm of escalations) {
+          const key = alertToastKey(vm);
+          if (S.activeAlerts.has(key)) continue;
+          const entry = {
+            key,
+            cam: vm.name,
+            alert: vm.alert,
+            eventKey: vm.eventKey,
+            reason: vm.reason || '',
+            county: vm.meta.county || '',
+            district: vm.meta.district || '',
+            ts: now,
+            preAcked: vm.acked,
+            expiresAt: vm.alert === 'red' ? null : now + YELLOW_TOAST_MS
+          };
+          S.activeAlerts.set(key, entry);
+          fresh.push(entry);
+          announceAlert(entry);
+          if (entry.expiresAt != null) {
+            const tid = setTimeout(() => {
+              toastTimers.delete(key);
+              S.activeAlerts.delete(key);
+              toastBtnCache.delete(key);
+              renderToasts();
+            }, YELLOW_TOAST_MS);
+            toastTimers.set(key, tid);
+          }
+        }
+        if (fresh.length) {
+          const worst = fresh.some(v => v.alert === 'red') ? 'red' : 'yellow';
+          alarm(worst);
+          renderToasts();
+          notify(fresh.map(e => S.viewByName.get(e.cam)).filter(Boolean), worst);
+        }
+      }
+      reconcileActiveAlerts();
+    }
+
+    function reconcileActiveAlerts() {
+      const now = Date.now();
+      let changed = false;
+      for (const [key, entry] of S.activeAlerts) {
+        const vm = S.viewByName.get(entry.cam);
+        const expired = entry.expiresAt != null && now >= entry.expiresAt;
+        const resolved = !vm
+          || (entry.alert === 'red' && (vm.alert !== 'red' || vm.acked || vm.cleared))
+          || (entry.alert === 'yellow' && (vm.alert !== 'yellow' || (vm.acked && !entry.preAcked)));
+        if (expired || resolved) {
+          S.activeAlerts.delete(key);
+          const tid = toastTimers.get(key);
+          if (tid != null) { clearTimeout(tid); toastTimers.delete(key); }
+          toastBtnCache.delete(key);
+          changed = true;
+        }
+      }
+      if (changed || S.activeAlerts.size > 0) renderToasts();
+    }
+
+    function announceAlert(entry) {
+      // Called once per fresh escalation, so polling never repeats it. Yellow has
+      // no per-episode key, so remembering keys would silence its next episode.
+      const region = $(entry.alert === 'red' ? '#live-red' : '#live-yellow');
+      if (!region) return;
+      const reasonTxt = entry.reason ? `，${formatReason(entry.reason)}` : '';
+      const msg = el('div', null, `${ALERT_TW[entry.alert]}：${entry.cam}${reasonTxt}`);
+      msg.dataset.key = entry.key;
+      region.appendChild(msg);
+      // Keep the DOM tidy without removing recent messages immediately
+      while (region.children.length > 20) region.removeChild(region.firstChild);
+    }
+
+    function renderToasts() {
+      const host = $('#toasts');
+      if (!host) return;
+      const all = [...S.activeAlerts.values()].sort((a, b) => {
+        const sa = a.alert === 'red' ? 0 : 1;
+        const sb = b.alert === 'red' ? 0 : 1;
+        return sa - sb || b.ts - a.ts || a.cam.localeCompare(b.cam, 'zh-Hant');
+      });
+      if (!all.length) {
+        host.classList.add('hidden');
+        host.textContent = '';
+        toastBtnCache.clear();
+        return;
+      }
+      host.classList.remove('hidden');
+
+      const redCount = all.filter(e => e.alert === 'red').length;
+      const yellowCount = all.length - redCount;
+      const collapsedMobile = isMobile() && S.mobileToastCollapsed;
+      host.classList.toggle('mobile-collapsed', collapsedMobile);
+
+      // Ensure structural children exist without tearing down focused nodes
+      let toggleBtn = host.querySelector('.toast-toggle');
+      if (!toggleBtn) {
+        toggleBtn = el('button', 'toast-toggle');
+        toggleBtn.type = 'button';
+        toggleBtn.onclick = () => {
+          S.mobileToastCollapsed = !S.mobileToastCollapsed;
+          renderToasts();
+        };
+        host.appendChild(toggleBtn);
+      }
+      const parts = [];
+      if (redCount) parts.push(`紅燈 ${redCount}`);
+      if (yellowCount) parts.push(`黃燈 ${yellowCount}`);
+      toggleBtn.textContent = '';
+      const tgLeft = el('span', null, `警報提示：${parts.join('・')}`);
+      const tgRight = el('span', null, S.mobileToastCollapsed ? '展開' : '收合');
+      toggleBtn.append(tgLeft, tgRight);
+      toggleBtn.setAttribute('aria-expanded', String(!S.mobileToastCollapsed));
+
+      let listEl = host.querySelector('.toast-list');
+      if (!listEl) {
+        listEl = el('div', 'toast-list');
+        host.appendChild(listEl);
+      }
+
+      const visible = all.slice(0, MAX_TOASTS);
+      const overflow = all.slice(MAX_TOASTS);
+      const focusedKey = document.activeElement?.closest?.('.toast')?.dataset?.key || null;
+
+      const wanted = new Set(visible.map(e => e.key));
+      for (const child of [...listEl.children]) {
+        if (!wanted.has(child.dataset.key)) child.remove();
+      }
+      visible.forEach((entry, idx) => {
+        let btn = toastBtnCache.get(entry.key);
+        if (!btn) {
+          btn = el('button', 'toast lv-' + entry.alert);
+          btn.type = 'button';
+          btn.dataset.key = entry.key;
+          btn.dataset.cam = entry.cam;
+          const h = el('span', 't-head');
+          h.append(icon(ALERT_ICON_NAME[entry.alert] || 'status-x'), el('span', null, ALERT_TW[entry.alert]));
+          const b = el('span', 't-body');
+          b.append(document.createTextNode(`${entry.cam}｜${entry.county}${entry.district}`));
+          if (entry.reason) {
+            const rs = el('span', 't-reason', formatReason(entry.reason));
+            rs.title = entry.reason;
+            b.appendChild(rs);
+          }
+          btn.append(h, b);
+          btn.setAttribute('aria-label', `${ALERT_TW[entry.alert]}，${entry.cam}${entry.reason ? '，' + formatReason(entry.reason) : ''}`);
+          btn.onclick = () => { select(entry.cam); };
+          toastBtnCache.set(entry.key, btn);
+        }
+        if (listEl.children[idx] !== btn) listEl.insertBefore(btn, listEl.children[idx] || null);
+      });
+
+      let moreBtn = host.querySelector('.toast-more');
+      if (overflow.length > 0) {
+        if (!moreBtn) {
+          moreBtn = el('button', 'toast-more');
+          moreBtn.type = 'button';
+          host.appendChild(moreBtn);
+        }
+        const filterKey = overflow.some(e => e.alert === 'red') ? 'red' : 'yellow';
+        moreBtn.textContent = `另有 ${overflow.length} 站警報`;
+        moreBtn.onclick = () => {
+          S.kpiFilter = filterKey;
+          document.querySelectorAll('.kpi').forEach(k => k.setAttribute('aria-pressed', String(k.dataset.filter === S.kpiFilter)));
+          if (!$('#wall-shell').classList.contains('hidden')) setMode('console');
+          if (isMobile()) setMobileTab('queue');
+          renderQueue();
+          renderWall();
+          const qb = $('#queue');
+          if (qb) qb.scrollTop = 0;
+        };
+      } else if (moreBtn) {
+        moreBtn.remove();
+      }
+
+      if (focusedKey && toastBtnCache.has(focusedKey)) {
+        const b = toastBtnCache.get(focusedKey);
+        if (b.isConnected && document.activeElement !== b) b.focus({ preventScroll: true });
       }
     }
 
@@ -1792,41 +2085,103 @@
       if (S.events.length > MAX_EVENTS) S.events.length = MAX_EVENTS;
     }
 
+    function ensureAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          audioCtx = new AC();
+          audioCtx.onstatechange = () => {
+            audioUnlocked = audioCtx.state === 'running';
+            renderSoundBar();
+          };
+        }
+        audioUnlocked = audioCtx.state === 'running';
+        return audioCtx;
+      } catch (e) { return null; }
+    }
+
+    function unlockAudioAndTest() {
+      const ctx = ensureAudioCtx();
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().then(() => {
+          audioUnlocked = ctx.state === 'running';
+          renderSoundBar();
+        }).catch(() => { renderSoundBar(); });
+      }
+      if (ctx && ctx.state === 'running') audioUnlocked = true;
+      alarm('yellow');
+      renderSoundBar();
+    }
+
     // Synthesised so the board needs no audio asset and works offline.
     function alarm(level) {
       if (!cfg.sound) return;
       try {
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') {
+          ctx.resume().then(() => {
+            audioUnlocked = ctx.state === 'running';
+            renderSoundBar();
+          }).catch(() => { });
+        }
         const beeps = level === 'red' ? [[880, 0], [880, .22], [1174, .44]] : [[660, 0]];
         for (const [freq, at] of beeps) {
-          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          const o = ctx.createOscillator(), g = ctx.createGain();
           o.type = 'sine'; o.frequency.value = freq;
-          const t0 = audioCtx.currentTime + at;
+          const t0 = ctx.currentTime + at;
           g.gain.setValueAtTime(0, t0);
           g.gain.linearRampToValueAtTime(.28, t0 + .02);
           g.gain.exponentialRampToValueAtTime(.001, t0 + .18);
-          o.connect(g); g.connect(audioCtx.destination);
+          o.connect(g); g.connect(ctx.destination);
           o.start(t0); o.stop(t0 + .2);
         }
       } catch (e) { console.warn('alarm', e); }
     }
 
-    function toast(vm) {
-      const box = el('div', 'toast lv-' + vm.alert);
-      const h = el('div', 't-head');
-      h.append(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'), el('span', null, ALERT_TW[vm.alert]));
-      const b = el('div', 't-body');
-      b.append(document.createTextNode(`${vm.name}｜${vm.meta.county}${vm.meta.district}`));
-      if (vm.reason) {
-        const rs = el('div', null, formatReason(vm.reason));
-        rs.title = vm.reason;
-        b.appendChild(rs);
+    function renderSoundBar() {
+      const bar = $('#sound-bar');
+      const msg = $('#sound-bar-msg');
+      const btnEnable = $('#btn-sound-enable');
+      const btnMute = $('#btn-sound-mute');
+      const mutedLbl = $('#sound-muted-lbl');
+      const btnSound = $('#btn-sound');
+      if (!bar) return;
+
+      const mutedSession = isSoundMutedSession();
+      const showMutedLbl = !DEMO && !cfg.sound && mutedSession;
+      if (mutedLbl) mutedLbl.classList.toggle('hidden', !showMutedLbl);
+      if (btnSound) btnSound.classList.toggle('muted-labeled', showMutedLbl);
+
+      if (DEMO) {
+        bar.classList.add('hidden');
+        return;
       }
-      box.append(h, b);
-      box.onclick = () => { select(vm.name); box.remove(); };
-      $('#toasts').appendChild(box);
-      setTimeout(() => box.remove(), 15000);
+
+      if (!cfg.sound) {
+        if (mutedSession) {
+          bar.classList.add('hidden');
+        } else {
+          msg.textContent = '警報音效未開啟';
+          btnEnable.textContent = '開啟音效';
+          btnMute.classList.remove('hidden');
+          bar.classList.remove('hidden');
+        }
+        return;
+      }
+
+      // User has sound enabled in saved settings, but browser may block autoplay
+      // until a user gesture unlocks AudioContext.
+      const unlocked = audioUnlocked || (audioCtx && audioCtx.state === 'running');
+      if (!unlocked) {
+        msg.textContent = '音效已設定開啟，但瀏覽器尚未啟用音訊';
+        btnEnable.textContent = '點一下啟用音效';
+        btnMute.classList.add('hidden');
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
     }
 
     function notify(list, worst) {
@@ -2218,9 +2573,9 @@
       host.textContent = '';
 
       const svg = svgEl('svg', { class: 'offline-map', role: 'img', 'aria-label': '台灣測站離線地圖' });
-      const gGrid = svgEl('g', { class: 'map-grid' });
-      const gIsland = svgEl('g');
-      const gStreams = svgEl('g', { class: 'svg-streams' });
+      const gGrid = svgEl('g', { class: 'map-grid', 'aria-hidden': 'true' });
+      const gIsland = svgEl('g', { 'aria-hidden': 'true' });
+      const gStreams = svgEl('g', { class: 'svg-streams', 'aria-hidden': 'true' });
       const gMarkers = svgEl('g');
 
       for (let lon = 119.5; lon <= 122.5; lon += 0.5) {
@@ -2300,8 +2655,10 @@
         minZoom: 6,
         maxZoom: 19,
         zoomControl: false,
+        keyboard: false,
         preferCanvas: false
       });
+      host.setAttribute('tabindex', '-1');
 
       const streamsPane = lmap.createPane('streamsPane');
       streamsPane.style.zIndex = 420;
@@ -2386,8 +2743,9 @@
         const m = vm.meta;
         if (!m || isNaN(m.lon) || isNaN(m.lat)) continue;
         const dead = vm.link === 'nodata' || vm.link === 'fail';
+        const offlineDisp = isOfflineDisplay(vm);
         const selected = S.selected === vm.name;
-        const fill = dead ? colors.unknown : (colors[vm.alert] || colors.unknown);
+        const fill = offlineDisp ? colors.unknown : (colors[vm.alert] || colors.unknown);
         const radius = selected ? 9.5 : vm.alert === 'red' ? 8.5 : vm.alert === 'yellow' ? 7.5 : dead ? 6.5 : 6;
         const pane = (selected || vm.alert === 'red' || vm.alert === 'yellow') ? 'stationsTopPane' : 'stationsPane';
 
@@ -2395,9 +2753,12 @@
           const pulse = L.marker([m.lat, m.lon], {
             pane: 'stationsPane',
             interactive: false,
-            icon: L.divIcon({ className: 'df-pulse-icon', html: '<div class="df-pulse"></div>', iconSize: [0, 0] })
+            keyboard: false,
+            icon: L.divIcon({ className: 'df-pulse-icon', html: '<div class="df-pulse" aria-hidden="true"></div>', iconSize: [0, 0] })
           });
           mapState.stationLayer.addLayer(pulse);
+          const pe = pulse.getElement && pulse.getElement();
+          if (pe) { pe.setAttribute('tabindex', '-1'); pe.setAttribute('aria-hidden', 'true'); }
         }
 
         const marker = L.circleMarker([m.lat, m.lon], {
@@ -2409,12 +2770,17 @@
           weight: selected ? 3.5 : 1.8,
           dashArray: dead ? '3, 2' : null
         });
-        marker.bindTooltip(`${vm.name}｜${ALERT_TW[vm.alert]}｜${formatClasses(vm)}`, {
+        const tipText = offlineDisp
+          ? `${vm.name}｜${LINK_TW[vm.link]}（${lastAlertText(vm)}）`
+          : `${vm.name}｜${ALERT_TW[vm.alert]}${dead ? `（${LINK_TW[vm.link]}）` : ''}｜${formatClasses(vm)}`;
+        marker.bindTooltip(tipText, {
           direction: 'top',
           offset: [0, -(radius + 2)]
         });
         marker.on('click', () => select(vm.name));
         mapState.stationLayer.addLayer(marker);
+        const me = marker.getElement && marker.getElement();
+        if (me) me.setAttribute('tabindex', '-1');
 
         if (shouldShowStationLabel(vm, selected, dead, zoom)) {
           const shortName = vm.name.length > 10 ? vm.name.slice(0, 10) + '…' : vm.name;
@@ -2422,9 +2788,12 @@
           const lbl = L.marker([m.lat, m.lon], {
             pane: 'labelsPane',
             interactive: false,
+            keyboard: false,
             icon: L.divIcon({ className: 'df-label-wrap', html: lblEl, iconSize: [0, 0] })
           });
           mapState.labelLayer.addLayer(lbl);
+          const le = lbl.getElement && lbl.getElement();
+          if (le) { le.setAttribute('tabindex', '-1'); le.setAttribute('aria-hidden', 'true'); }
         }
       }
     }
@@ -2536,21 +2905,24 @@
         if (!m || isNaN(m.lon) || isNaN(m.lat)) continue;
         const [x, y] = projXY(m.lon, m.lat);
         const dead = vm.link === 'nodata' || vm.link === 'fail';
+        const offlineDisp = isOfflineDisplay(vm);
         const selected = S.selected === vm.name;
         const priority = selected ? 5 : vm.alert === 'red' ? 4 : vm.alert === 'yellow' ? 3 : dead ? 2 : 1;
-        const fill = dead ? colors.unknown : (colors[vm.alert] || colors.unknown);
+        const fill = offlineDisp ? colors.unknown : (colors[vm.alert] || colors.unknown);
         const rBase = vm.alert === 'red' ? 9 : vm.alert === 'yellow' ? 7.5 : dead ? 6.5 : 5.5;
         const r = rBase / Math.pow(mapState.zoom, 0.35);
 
         const grp = svgEl('g', { class: 'map-marker', transform: `translate(${x.toFixed(2)},${y.toFixed(2)})` });
         const title = svgEl('title');
-        title.textContent = `${vm.name}｜${ALERT_TW[vm.alert]}｜${formatClasses(vm)}`;
+        title.textContent = offlineDisp
+          ? `${vm.name}｜${LINK_TW[vm.link]}（${lastAlertText(vm)}）`
+          : `${vm.name}｜${ALERT_TW[vm.alert]}${dead ? `（${LINK_TW[vm.link]}）` : ''}｜${formatClasses(vm)}`;
         grp.appendChild(title);
 
         const pulses = [];
         if (vm.alert === 'red' && vm.redLive && !vm.acked && !vm.cleared) {
-          const p1 = svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse' });
-          const p2 = svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse p2' });
+          const p1 = svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse', 'aria-hidden': 'true' });
+          const p2 = svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse p2', 'aria-hidden': 'true' });
           grp.appendChild(p1);
           grp.appendChild(p2);
           pulses.push(p1, p2);
@@ -2737,7 +3109,10 @@
         if (!banner) {
           banner = el('div', 'banner');
           banner.id = 'offline-banner';
-          document.body.appendChild(banner);
+          banner.setAttribute('role', 'alert');
+          const anchor = $('#sound-bar') || $('header.topbar');
+          if (anchor && anchor.nextSibling) document.body.insertBefore(banner, anchor.nextSibling);
+          else document.body.appendChild(banner);
         }
         if (banner.dataset.msg !== msg) {
           banner.dataset.msg = msg;
@@ -2774,13 +3149,61 @@
     ];
     const collapsed = new Set(readLS(LS + '.collapsed', ['green']));
     const rowCache = new Map();
+    const secHeadCache = new Map();
+
+    function getSecHead(sec, count, isShut, forced, summarise) {
+      let head = secHeadCache.get(sec.id);
+      if (!head) {
+        head = el('button', 'sec-head ' + sec.cls);
+        head.type = 'button';
+        head.dataset.secId = sec.id;
+        const caret = el('span', 'caret');
+        caret.appendChild(icon('chevron-down'));
+        const lbl = el('span');
+        lbl.style.display = 'inline-flex';
+        lbl.style.alignItems = 'center';
+        lbl.style.gap = '.35rem';
+        lbl.append(icon(sec.icon), document.createTextNode(sec.title));
+        const cnt = el('span', 'n');
+        head.append(caret, lbl, cnt);
+        head._cnt = cnt;
+        secHeadCache.set(sec.id, head);
+      }
+      head.className = 'sec-head ' + sec.cls + (isShut ? ' collapsed' : '');
+      head._cnt.textContent = count;
+      head.setAttribute('aria-expanded', String(!isShut));
+      if (forced) head.setAttribute('aria-disabled', 'true');
+      else head.removeAttribute('aria-disabled');
+      head.onclick = () => {
+        if (forced) return;      // red stays open while it has anything in it
+        if (summarise) {
+          // Expanding the summarised green section is the same intent as
+          // turning "異常優先" off; do that instead of fighting it.
+          cfg.abnormalOnly = false;
+          collapsed.delete(sec.id);
+          saveCfg();
+          syncControls();
+        } else if (collapsed.has(sec.id)) {
+          collapsed.delete(sec.id);
+        } else {
+          collapsed.add(sec.id);
+        }
+        writeLS(LS + '.collapsed', [...collapsed]);
+        renderQueue();
+      };
+      return head;
+    }
 
     function renderQueue() {
       const q = $('#q-search').value.trim().toLowerCase();
       const list = S.view.filter(v => passesFilter(v, q));
       const box = $('#queue');
-      box.textContent = '';
+      const prevScroll = box.scrollTop;
+      const active = document.activeElement;
+      const focusCam = (active && box.contains(active) && active.classList.contains('q-row')) ? active.dataset.cam : null;
+      const focusSec = (active && box.contains(active) && active.classList.contains('sec-head')) ? active.dataset.secId : null;
 
+      const desired = [];
       let shown = 0;
       for (const sec of SECTIONS) {
         let items = list.filter(sec.test);
@@ -2795,43 +3218,34 @@
         const isShut = !forced && !q && (collapsed.has(sec.id) || summarise);
         if (!items.length) continue;
 
-        const head = el('div', 'sec-head ' + sec.cls);
-        const caret = el('span', 'caret');
-        caret.appendChild(icon('chevron-down'));
-        const lbl = el('span');
-        lbl.style.display = 'inline-flex';
-        lbl.style.alignItems = 'center';
-        lbl.style.gap = '.35rem';
-        lbl.append(icon(sec.icon), document.createTextNode(sec.title));
-        head.append(caret, lbl, el('span', 'n', items.length));
-        if (isShut) head.classList.add('collapsed');
-        head.onclick = () => {
-          if (forced) return;      // red stays open while it has anything in it
-          if (summarise) {
-            // Expanding the summarised green section is the same intent as
-            // turning "異常優先" off; do that instead of fighting it.
-            cfg.abnormalOnly = false;
-            collapsed.delete(sec.id);
-            saveCfg();
-            syncControls();
-          } else if (collapsed.has(sec.id)) {
-            collapsed.delete(sec.id);
-          } else {
-            collapsed.add(sec.id);
-          }
-          writeLS(LS + '.collapsed', [...collapsed]);
-          renderQueue();
-        };
-        box.appendChild(head);
-
+        desired.push(getSecHead(sec, items.length, isShut, forced, summarise));
         if (isShut) continue;
-        for (const vm of items) { box.appendChild(queueRow(vm)); shown++; }
+        for (const vm of items) { desired.push(queueRow(vm)); shown++; }
       }
 
       if (!shown && !list.length) {
         const e = el('div', 'empty', q ? '沒有符合搜尋條件的攝影機' : '目前沒有需要注意的站點');
-        box.appendChild(e);
+        desired.push(e);
       }
+
+      // Reconcile children in place to minimize DOM churn and preserve focus/scroll.
+      const desiredSet = new Set(desired);
+      for (const child of [...box.children]) {
+        if (!desiredSet.has(child)) child.remove();
+      }
+      desired.forEach((node, idx) => {
+        if (box.children[idx] !== node) box.insertBefore(node, box.children[idx] || null);
+      });
+
+      if (focusCam && rowCache.has(focusCam)) {
+        const r = rowCache.get(focusCam);
+        if (r.isConnected && document.activeElement !== r) r.focus({ preventScroll: true });
+      } else if (focusSec && secHeadCache.has(focusSec)) {
+        const h = secHeadCache.get(focusSec);
+        if (h.isConnected && document.activeElement !== h) h.focus({ preventScroll: true });
+      }
+      box.scrollTop = prevScroll;
+
       $('#q-count').textContent = list.length + ' / ' + S.view.length;
 
       // Bottom-tab badge: how many stations need a person to look at them.
@@ -2846,12 +3260,14 @@
     function queueRow(vm) {
       let row = rowCache.get(vm.name);
       if (!row) {
-        row = el('div', 'q-row');
+        row = el('button', 'q-row');
+        row.type = 'button';
+        row.dataset.cam = vm.name;
         row.innerHTML =
-          '<div class="q-bar"></div>' +
-          '<div class="q-thumb"><div class="ph"></div><img alt="" loading="lazy"></div>' +
-          '<div class="q-main"><div class="q-name"></div><div class="q-meta"></div><div class="q-cls"></div><div class="q-reason"></div></div>' +
-          '<div class="q-right"></div>';
+          '<span class="q-bar"></span>' +
+          '<span class="q-thumb"><span class="ph"></span><img alt="" loading="lazy"></span>' +
+          '<span class="q-main"><span class="q-name"></span><span class="q-meta"></span><span class="q-cls"></span><span class="q-reason"></span></span>' +
+          '<span class="q-right"></span>';
         row._img = row.querySelector('img');
         row._ph = row.querySelector('.ph');
         row._ph.appendChild(icon('camera'));
@@ -2867,9 +3283,14 @@
         rowCache.set(vm.name, row);
       }
 
-      row.className = 'q-row a-' + vm.alert + (S.selected === vm.name ? ' sel' : '');
+      const offlineDisp = isOfflineDisplay(vm);
+      const selected = S.selected === vm.name;
+      row.className = 'q-row ' + (offlineDisp ? 'a-offline' : 'a-' + vm.alert) + (selected ? ' sel' : '');
+      if (selected) row.setAttribute('aria-current', 'true');
+      else row.removeAttribute('aria-current');
+
       row._meta.textContent = `${vm.meta.county}${vm.meta.district}`;
-      row._cls.textContent = formatClasses(vm);
+      row._cls.textContent = offlineDisp ? lastAlertText(vm) : formatClasses(vm);
       if (vm.reason) {
         setIconText(row._reason, 'warning', formatReason(vm.reason));
         row._reason.title = vm.reason;
@@ -2885,16 +3306,24 @@
       if (!src) { row._img.removeAttribute('src'); row._ph.style.display = ''; row._ph.textContent = ''; row._ph.appendChild(icon('camera')); }
 
       row._right.textContent = '';
-      const b = el('span', 'badge ' + (vm.alert === 'unknown' ? 'gray' : vm.alert));
-      b.append(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'), el('span', null, ALERT_BADGE_TW[vm.alert] || vm.alert));
-      row._right.appendChild(b);
+      if (offlineDisp) {
+        const b = el('span', 'badge gray');
+        b.append(icon('status-x'), el('span', null, LINK_TW[vm.link]));
+        row._right.appendChild(b);
+      } else {
+        const b = el('span', 'badge ' + (vm.alert === 'unknown' ? 'gray' : vm.alert));
+        b.append(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'), el('span', null, ALERT_BADGE_TW[vm.alert] || vm.alert));
+        row._right.appendChild(b);
+      }
 
       // A held red says when its event happened. Without that, this morning's
       // debris flow is indistinguishable from one starting right now.
       if (vm.alert === 'red' && !vm.redLive && vm.redSince) {
         row._right.appendChild(el('span', 'badge gray', '鎖定中 ' + fmtClock(vm.redSince).slice(0, 5)));
       }
-      if (vm.link !== 'live') row._right.appendChild(el('span', 'badge gray', LINK_TW[vm.link]));
+      if (!offlineDisp && vm.link !== 'live') {
+        row._right.appendChild(el('span', 'badge gray', LINK_TW[vm.link]));
+      }
       if (vm.cleared) {
         const cb = el('span', 'badge ack'); setIconText(cb, 'ban', '已解除'); row._right.appendChild(cb);
       } else if (vm.acked) {
@@ -2905,6 +3334,11 @@
       if (vm.ts) age.title = '更新時間：' + fmtFullTs(vm.ts);
       row._right.appendChild(age);
       if (vm.ts) row._right.appendChild(el('span', 'q-time', fmtClock(vm.ts)));
+
+      const ariaDesc = offlineDisp
+        ? `${LINK_TW[vm.link]}，${vm.name}，${lastAlertText(vm)}`
+        : `${ALERT_TW[vm.alert]}，${vm.name}，${LINK_TW[vm.link]}`;
+      row.setAttribute('aria-label', ariaDesc);
       return row;
     }
 
@@ -2917,11 +3351,17 @@
       // Rebuilding an unchanged feed on every poll would throw away the
       // operator's scroll position while they are reading it.
       if (!S.events.length || sig === feedRendered) return;
+      const prevScroll = body.scrollTop;
+      const focusCam = document.activeElement?.closest?.('.ev')?.dataset?.cam || null;
+      const focusIdx = document.activeElement?.closest?.('.ev')?.dataset?.idx || null;
       feedRendered = sig;
       body.textContent = '';
-      for (const ev of S.events) {
+      S.events.forEach((ev, idx) => {
         const vm = S.viewByName.get(ev.cam);
-        const row = el('div', 'ev lv-' + (ev.level === 'red' ? 'red' : ev.level === 'yellow' ? 'yellow' : 'none'));
+        const row = el('button', 'ev lv-' + (ev.level === 'red' ? 'red' : ev.level === 'yellow' ? 'yellow' : 'none'));
+        row.type = 'button';
+        row.dataset.cam = ev.cam;
+        row.dataset.idx = String(idx);
         const ackBadge = el('span', 'ev-ack');
         if (vm && vm.cleared) {
           ackBadge.className = 'ev-ack badge ack';
@@ -2946,6 +3386,11 @@
         );
         row.onclick = () => select(ev.cam);
         body.appendChild(row);
+      });
+      body.scrollTop = prevScroll;
+      if (focusCam && focusIdx != null) {
+        const target = body.querySelector(`.ev[data-cam="${CSS.escape(focusCam)}"][data-idx="${CSS.escape(focusIdx)}"]`);
+        if (target) target.focus({ preventScroll: true });
       }
     }
 
@@ -3003,10 +3448,35 @@
       head.append(nm, el('div', 'd-loc', `${vm.meta.county}${vm.meta.district}｜${vm.meta.place}`));
       box.appendChild(head);
 
+      const sticky = el('div', 'd-sticky');
+      sticky.id = 'd-sticky';
       const st = el('div', 'd-status');
       st.id = 'd-status';
       st.innerHTML = '<div class="s-icon"></div><div class="s-txt"><div class="s-lv"></div><div class="s-sub"></div></div>';
-      box.appendChild(st);
+
+      const primActs = el('div', 'd-primary-actions');
+      const bAck = el('button', 'act primary');
+      bAck.type = 'button';
+      bAck.id = 'd-ack';
+      setIconText(bAck, 'check', '確認警報');
+      bAck.onclick = () => {
+        const cur = S.viewByName.get(S.selected);
+        if (!cur) return;
+        if (cur.acked || cur.cleared) sendAck(cur, 'unack');   // undo needs no reason
+        else openAckSheet(cur, 'ack');
+      };
+      const bClear = el('button', 'act danger hidden');
+      bClear.type = 'button';
+      bClear.id = 'd-clear';
+      setIconText(bClear, 'ban', '解除鎖定');
+      bClear.title = '僅解除本板面的呈現，不會解除偵測程式的 24 小時鎖定';
+      bClear.onclick = () => {
+        const cur = S.viewByName.get(S.selected);
+        if (cur) openAckSheet(cur, 'clear_red');
+      };
+      primActs.append(bAck, bClear);
+      sticky.append(st, primActs);
+      box.appendChild(sticky);
 
       const frame = el('div', 'frame');
       frame.innerHTML =
@@ -3051,9 +3521,16 @@
       s2.appendChild(cb);
       const lg = el('div', 'legend');
       for (const l of LABELS) {
-        const chip = el('div', 'lg-chip' + (S.chartVis[l] ? '' : ' off'));
+        const chip = el('button', 'lg-chip' + (S.chartVis[l] ? '' : ' off'));
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(!!S.chartVis[l]));
         chip.innerHTML = `<span class="sw" style="background:${LABEL_COLOR[l]}"></span>${LABEL_TW[l]}`;
-        chip.onclick = () => { S.chartVis[l] = !S.chartVis[l]; chip.classList.toggle('off', !S.chartVis[l]); drawChart(vm); };
+        chip.onclick = () => {
+          S.chartVis[l] = !S.chartVis[l];
+          chip.classList.toggle('off', !S.chartVis[l]);
+          chip.setAttribute('aria-pressed', String(!!S.chartVis[l]));
+          drawChart(vm);
+        };
         lg.appendChild(chip);
       }
       s2.appendChild(lg);
@@ -3067,36 +3544,22 @@
       s3.appendChild(dl);
       box.appendChild(s3);
 
-      // Actions
+      // Secondary actions remain below the detail sections
       const acts = el('div', 'd-actions');
-      const bAck = el('button', 'act primary');
-      bAck.id = 'd-ack';
-      setIconText(bAck, 'check', '確認警報');
-      bAck.onclick = () => {
-        const cur = S.viewByName.get(S.selected);
-        if (!cur) return;
-        if (cur.acked || cur.cleared) sendAck(cur, 'unack');   // undo needs no reason
-        else openAckSheet(cur, 'ack');
-      };
-      const bClear = el('button', 'act danger hidden');
-      bClear.id = 'd-clear';
-      setIconText(bClear, 'ban', '解除鎖定');
-      bClear.title = '僅解除本板面的呈現，不會解除偵測程式的 24 小時鎖定';
-      bClear.onclick = () => {
-        const cur = S.viewByName.get(S.selected);
-        if (cur) openAckSheet(cur, 'clear_red');
-      };
       const bLoc = el('button', 'act');
+      bLoc.type = 'button';
       setIconText(bLoc, 'pin', '地圖定位');
       bLoc.onclick = () => flyTo(S.selected, 14);
       const bSrc = el('button', 'act');
+      bSrc.type = 'button';
       setIconText(bSrc, 'link', '原始站台');
       bSrc.onclick = () => { const m = S.byName.get(S.selected); if (m && m.src) window.open(m.src, '_blank', 'noopener'); };
       const bRaw = el('button', 'act');
+      bRaw.type = 'button';
       bRaw.id = 'd-raw';
       setIconText(bRaw, 'image', cfg.raw ? '顯示標註' : '顯示原始');
       bRaw.onclick = () => { cfg.raw = !cfg.raw; saveCfg(); syncControls(); renderAll(); };
-      acts.append(bAck, bClear, bLoc, bSrc, bRaw);
+      acts.append(bLoc, bSrc, bRaw);
       box.appendChild(acts);
 
       $('#d-prev').onclick = () => stepFrame(-1);
@@ -3109,26 +3572,36 @@
     function updateDetail(vm) {
       const st = $('#d-status');
       if (!st) return;
-      st.className = 'd-status a-' + vm.alert;
+      const offlineDisp = isOfflineDisplay(vm);
+      st.className = 'd-status ' + (offlineDisp ? 'a-offline' : 'a-' + vm.alert);
       const sIcon = st.querySelector('.s-icon');
       sIcon.textContent = '';
-      sIcon.appendChild(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'));
+      sIcon.appendChild(icon(offlineDisp ? 'status-x' : (ALERT_ICON_NAME[vm.alert] || 'status-x')));
 
-      let title = ALERT_TW[vm.alert];
-      if (vm.alert === 'red') title += vm.redLive ? '（現正發生）' : '（鎖定中）';
-      if (vm.cleared) title += '・已解除';
-      else if (vm.acked) title += '・已確認';
+      let title;
+      if (offlineDisp) {
+        title = LINK_TW[vm.link];
+      } else {
+        title = ALERT_TW[vm.alert];
+        if (vm.alert === 'red') title += vm.redLive ? '（現正發生）' : '（鎖定中）';
+        if (vm.cleared) title += '・已解除';
+        else if (vm.acked) title += '・已確認';
+      }
       st.querySelector('.s-lv').textContent = title;
 
       const sSub = st.querySelector('.s-sub');
       sSub.textContent = '';
       const subParts = [];
-      // For a red alert the event time matters more than the frame time.
-      if (vm.alert === 'red' && vm.redSince) {
-        subParts.push({ text: `事件於 ${vm.redSince.toLocaleString('zh-TW', { hour12: false })}（${fmtAge(vm.redAgeSec)}）` });
-        if (vm.holdUntil) subParts.push({ text: `鎖定至 ${vm.holdUntil.toLocaleString('zh-TW', { hour12: false })}` });
+      if (offlineDisp) {
+        subParts.push({ text: lastAlertText(vm) });
+      } else {
+        // For a red alert the event time matters more than the frame time.
+        if (vm.alert === 'red' && vm.redSince) {
+          subParts.push({ text: `事件於 ${vm.redSince.toLocaleString('zh-TW', { hour12: false })}（${fmtAge(vm.redAgeSec)}）` });
+          if (vm.holdUntil) subParts.push({ text: `鎖定至 ${vm.holdUntil.toLocaleString('zh-TW', { hour12: false })}` });
+        }
+        subParts.push({ text: vm.link === 'live' ? `影像更新於 ${fmtAge(vm.ageSec)}` : `${LINK_TW[vm.link]}・最後回報 ${fmtAge(vm.ageSec)}` });
       }
-      subParts.push({ text: vm.link === 'live' ? `影像更新於 ${fmtAge(vm.ageSec)}` : `${LINK_TW[vm.link]}・最後回報 ${fmtAge(vm.ageSec)}` });
       if (vm.reason) subParts.push({ text: formatReason(vm.reason), title: vm.reason });
       if (vm.overlap && vm.reason !== 'muddy_vs_clear_overlap') subParts.push({ text: '濁水與清水區域重疊' });
       if (vm.ackRec) {
@@ -3221,15 +3694,29 @@
     }
 
     function stepFrame(d) { S.frame.playing = false; syncPlayBtn(); showFrame(S.frame.idx + d); }
-    function syncPlayBtn() { setIconText($('#btn-play'), S.frame.playing ? 'pause' : 'play', S.frame.playing ? '暫停' : '播放'); }
 
     /* ==========================================================
        8b. Acknowledgement
        ========================================================== */
-    const ACK = { vm: null, action: 'ack', reason: null };
+    const ACK = { vm: null, action: 'ack', reason: null, opener: null, camName: null, submitting: false, token: 0 };
 
     function openAckSheet(vm, action) {
-      ACK.vm = vm; ACK.action = action; ACK.reason = null;
+      // Snapshot target camera & event so background polling cannot retarget the dialog.
+      const latest = vm.images[vm.images.length - 1];
+      ACK.vm = {
+        name: vm.name,
+        alert: vm.alert,
+        eventKey: vm.eventKey,
+        meta: { county: vm.meta.county, district: vm.meta.district },
+        raw: vm.raw ? { timestamp: vm.raw.timestamp } : null,
+        images: latest ? [{ annotated: latest.annotated, raw: latest.raw }] : []
+      };
+      ACK.action = action;
+      ACK.reason = null;
+      ACK.camName = vm.name;
+      ACK.opener = document.activeElement;
+      ACK.submitting = false;
+      ACK.token++;
 
       $('#ack-title').textContent = action === 'clear_red' ? '解除紅燈鎖定' : '確認警報';
       const cam = $('#ack-cam');
@@ -3242,11 +3729,13 @@
       );
 
       const note = $('#ack-note');
+      const okBtn = $('#ack-ok');
+      okBtn.textContent = '送出';
       if (DEMO) {
         note.textContent = '展示版沒有後端，無法寫入處置紀錄。實際部署時，此處會記錄處理人員、原因與時間。';
         note.classList.remove('hidden');
-        $('#ack-ok').disabled = true;
-        $('#ack-ok').style.opacity = .45;
+        okBtn.disabled = true;
+        okBtn.style.opacity = .45;
       } else if (action === 'clear_red') {
         // Say plainly what this does and does not do. An operator who thinks
         // they disarmed the detector when they did not is worse off than one
@@ -3254,7 +3743,13 @@
         note.textContent = '解除只影響本板面的呈現：此測站會從紅燈區移出並標記為已解除。'
           + '偵測程式的 24 小時鎖定不受影響，仍會持續判定為紅燈。';
         note.classList.remove('hidden');
-      } else note.classList.add('hidden');
+        okBtn.disabled = false;
+        okBtn.style.opacity = '';
+      } else {
+        note.classList.add('hidden');
+        okBtn.disabled = false;
+        okBtn.style.opacity = '';
+      }
 
       $('#ack-by').value = S.operator || '';
       $('#ack-text').value = '';
@@ -3265,27 +3760,51 @@
       box.textContent = '';
       for (const r of REASONS) {
         const b = el('button', 'reason');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', 'false');
         b.append(el('span', 'rd'), el('span', null, r.label));
         b.onclick = () => {
           ACK.reason = r.code;
-          [...box.children].forEach(c => c.classList.remove('sel'));
+          [...box.children].forEach(c => {
+            c.classList.remove('sel');
+            c.setAttribute('aria-pressed', 'false');
+          });
           b.classList.add('sel');
+          b.setAttribute('aria-pressed', 'true');
           $('#ack-text').classList.toggle('hidden', !r.needsText);
           if (r.needsText) $('#ack-text').focus();
         };
         box.appendChild(b);
       }
 
-      $('#ack-back').classList.remove('hidden');
-      setTimeout(() => $('#ack-by').focus(), 40);
+      const dlg = $('#ack-dialog');
+      if (dlg && !dlg.open) dlg.showModal();
+      $('#ack-by').focus();
     }
 
-    function closeAckSheet() {
-      $('#ack-back').classList.add('hidden');
+    function closeAckSheet(submitted) {
+      const dlg = $('#ack-dialog');
+      const opener = ACK.opener;
+      const camName = ACK.camName;
+      if (dlg && dlg.open) dlg.close();
       ACK.vm = null;
+      ACK.opener = null;
+      ACK.camName = null;
+      ACK.submitting = false;
+
+      // After a successful submit the opener has become "取消處置", which acts
+      // without asking. Land on the station row so a repeated Enter cannot undo
+      // the record that was just written.
+      const usable = n => n && n !== document.body && n.isConnected && !n.disabled && n.getClientRects().length > 0;
+      const row = rowCache.get(camName);
+      const order = submitted === true ? [row] : [opener, row];
+      const target = order.find(usable);
+      if (target) target.focus({ preventScroll: true });
+      else if (submitted === true && document.activeElement === opener && opener) opener.blur();
     }
 
     async function submitAck() {
+      if (ACK.submitting) return;
       const vm = ACK.vm;
       if (!vm) return;
       const by = $('#ack-by').value.trim();
@@ -3301,9 +3820,25 @@
       S.operator = by;
       writeLS(LS + '.operator', by);
 
-      const ok = await sendAck(vm, ACK.action, ACK.reason, text);
-      if (ok) closeAckSheet();
-      else fail('送出失敗，請確認伺服器連線後再試。');
+      // Esc may close this dialog and open another before the reply arrives; a
+      // late reply must not close or write into the newer one.
+      const token = ACK.token;
+      ACK.submitting = true;
+      const okBtn = $('#ack-ok');
+      okBtn.disabled = true;
+      okBtn.textContent = '送出中…';
+      try {
+        const ok = await sendAck(vm, ACK.action, ACK.reason, text);
+        if (token !== ACK.token || ACK.vm !== vm) return;
+        if (ok) closeAckSheet(true);
+        else fail('送出失敗，請確認伺服器連線後再試。');
+      } finally {
+        if (token === ACK.token) {
+          ACK.submitting = false;
+          okBtn.disabled = DEMO;
+          okBtn.textContent = '送出';
+        }
+      }
     }
 
     async function sendAck(vm, action, reason, reasonText) {
@@ -3430,25 +3965,40 @@
       if ($('#wall-shell').classList.contains('hidden')) return;
       const q = $('#w-search').value.trim().toLowerCase();
       const grid = $('#wall');
+      const prevScroll = grid.scrollTop;
+      const focusCam = document.activeElement?.closest?.('.tile')?.dataset?.cam || null;
       let list = S.view.filter(v => passesFilter(v, q));
       if (cfg.abnormalOnly) list = list.slice().sort((a, b) => a.rank - b.rank);
 
-      grid.textContent = '';
-      for (const vm of list) grid.appendChild(wallTile(vm));
-      if (!list.length) {
+      const desired = list.map(vm => wallTile(vm));
+      if (!desired.length) {
         const e = el('div', 'empty', '沒有符合條件的攝影機'); e.style.gridColumn = '1 / -1';
-        grid.appendChild(e);
+        desired.push(e);
       }
+      const desiredSet = new Set(desired);
+      for (const child of [...grid.children]) {
+        if (!desiredSet.has(child)) child.remove();
+      }
+      desired.forEach((node, idx) => {
+        if (grid.children[idx] !== node) grid.insertBefore(node, grid.children[idx] || null);
+      });
+      if (focusCam && tileCache.has(focusCam)) {
+        const t = tileCache.get(focusCam);
+        if (t.isConnected && document.activeElement !== t) t.focus({ preventScroll: true });
+      }
+      grid.scrollTop = prevScroll;
     }
 
     function wallTile(vm) {
       let t = tileCache.get(vm.name);
       if (!t) {
-        t = el('div', 'tile');
+        t = el('button', 'tile');
+        t.type = 'button';
+        t.dataset.cam = vm.name;
         t.innerHTML =
-          '<div class="tile-img"><img alt="" loading="lazy"><div class="ph"></div>' +
-          '<span class="badge t-lv"></span><span class="t-age"></span></div>' +
-          '<div class="tile-cap"><div class="tile-name"></div><div class="tile-sub"></div></div>';
+          '<span class="tile-img"><img alt="" loading="lazy"><span class="ph"></span>' +
+          '<span class="badge t-lv"></span><span class="t-age"></span></span>' +
+          '<span class="tile-cap"><span class="tile-name"></span><span class="tile-sub"></span></span>';
         t._img = t.querySelector('img'); t._ph = t.querySelector('.ph');
         setIconText(t._ph, 'camera', '無影像');
         t._lv = t.querySelector('.t-lv'); t._age = t.querySelector('.t-age');
@@ -3459,15 +4009,24 @@
         t.onclick = () => select(vm.name);
         tileCache.set(vm.name, t);
       }
-      t.className = 'tile a-' + vm.alert + ' link-' + vm.link;
+      const offlineDisp = isOfflineDisplay(vm);
+      t.className = 'tile ' + (offlineDisp ? 'a-offline' : 'a-' + vm.alert) + ' link-' + vm.link;
       const latest = vm.images[vm.images.length - 1];
       const src = latest ? (cfg.raw ? latest.raw : latest.annotated) : '';
       if (src && t._img.getAttribute('src') !== src) t._img.src = src;
       if (!src) { t._img.removeAttribute('src'); t._ph.style.display = ''; }
-      t._lv.className = 'badge t-lv ' + (vm.alert === 'unknown' ? 'gray' : vm.alert);
-      setIconText(t._lv, ALERT_ICON_NAME[vm.alert] || 'status-x', ALERT_BADGE_TW[vm.alert] || vm.alert);
+      if (offlineDisp) {
+        t._lv.className = 'badge t-lv gray';
+        setIconText(t._lv, 'status-x', LINK_TW[vm.link]);
+        t._sub.textContent = `${vm.meta.county}${vm.meta.district} · ${lastAlertText(vm)}`;
+        t.setAttribute('aria-label', `${LINK_TW[vm.link]}，${vm.name}，${lastAlertText(vm)}`);
+      } else {
+        t._lv.className = 'badge t-lv ' + (vm.alert === 'unknown' ? 'gray' : vm.alert);
+        setIconText(t._lv, ALERT_ICON_NAME[vm.alert] || 'status-x', ALERT_BADGE_TW[vm.alert] || vm.alert);
+        t._sub.textContent = `${vm.meta.county}${vm.meta.district} · ${formatClasses(vm)}` + (vm.link !== 'live' ? ` · ${LINK_TW[vm.link]}` : '');
+        t.setAttribute('aria-label', `${ALERT_TW[vm.alert]}，${vm.name}，${LINK_TW[vm.link]}`);
+      }
       t._age.textContent = fmtAge(vm.ageSec);
-      t._sub.textContent = `${vm.meta.county}${vm.meta.district} · ${formatClasses(vm)}` + (vm.link !== 'live' ? ` · ${LINK_TW[vm.link]}` : '');
       return t;
     }
 
@@ -3480,7 +4039,12 @@
     function setMobileTab(tab) {
       const app = $('#app');
       app.dataset.mtab = tab;
-      document.querySelectorAll('.mtab').forEach(b => b.classList.toggle('active', b.dataset.mtab === tab));
+      document.querySelectorAll('.mtab').forEach(b => {
+        const active = b.dataset.mtab === tab;
+        b.classList.toggle('active', active);
+        if (active) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
       if (tab === 'map') setTimeout(() => { if (map) { map.updateSize(); if (!mapState.fittedMobile) { mapState.fittedMobile = true; fitAll(); } } }, 60);
       if (tab === 'detail') {
         const vm = S.selected && S.viewByName.get(S.selected);
@@ -3499,12 +4063,17 @@
       } else {
         $('#app').removeAttribute('data-mtab');
       }
+      renderToasts();
       setTimeout(() => map && map.updateSize(), 60);
     }
 
     function setMode(mode) {
       const app = $('#app'), wall = $('#wall-shell');
-      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
+      document.querySelectorAll('.tab').forEach(t => {
+        const active = t.dataset.mode === mode;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
       if (mode === 'wall') {
         app.classList.add('hidden'); wall.classList.remove('hidden');
         renderWall();
@@ -3517,27 +4086,67 @@
     }
 
     function syncControls() {
-      document.querySelectorAll('#seg-zoom button').forEach(b => b.classList.toggle('active', b.dataset.v === cfg.zoom));
-      document.querySelectorAll('#seg-theme button').forEach(b => b.classList.toggle('active', b.dataset.v === cfg.theme));
-      document.querySelectorAll('#seg-base button, #map-base-seg button').forEach(b => b.classList.toggle('active', b.dataset.v === cfg.base));
-      document.querySelectorAll('#seg-tile button').forEach(b => b.classList.toggle('active', +b.dataset.v === +cfg.tile));
+      const setSeg = (sel, matchFn) => {
+        document.querySelectorAll(sel).forEach(b => {
+          const on = matchFn(b);
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+      };
+      setSeg('#seg-zoom button', b => b.dataset.v === cfg.zoom);
+      setSeg('#seg-theme button', b => b.dataset.v === cfg.theme);
+      setSeg('#seg-base button, #map-base-seg button', b => b.dataset.v === cfg.base);
+      setSeg('#seg-tile button', b => +b.dataset.v === +cfg.tile);
       const sb = $('#btn-streams');
       if (sb) { sb.classList.toggle('on', cfg.streams); sb.setAttribute('aria-pressed', String(cfg.streams)); }
-      $('#sw-raw').classList.toggle('on', cfg.raw);
-      $('#sw-sound').classList.toggle('on', cfg.sound);
-      $('#sw-notify').classList.toggle('on', cfg.notify);
+      const syncSw = (id, on) => {
+        const sw = $(id);
+        if (!sw) return;
+        sw.classList.toggle('on', !!on);
+        sw.setAttribute('aria-checked', String(!!on));
+      };
+      syncSw('#sw-raw', cfg.raw);
+      syncSw('#sw-sound', cfg.sound);
+      syncSw('#sw-notify', cfg.notify);
       $('#in-stale').value = cfg.slowMult;
       $('#in-offline').value = cfg.deadMult;
       $('#in-poll').value = cfg.pollSec;
-      $('#btn-sound').textContent = '';
-      $('#btn-sound').appendChild(icon(cfg.sound ? 'bell' : 'bell-off'));
-      $('#btn-sound').classList.toggle('on', cfg.sound);
+      const btnSound = $('#btn-sound');
+      let soundIco = btnSound.querySelector('svg');
+      if (soundIco) {
+        const use = soundIco.querySelector('use');
+        if (use) use.setAttribute('href', '#i-' + (cfg.sound ? 'bell' : 'bell-off'));
+      } else {
+        btnSound.insertBefore(icon(cfg.sound ? 'bell' : 'bell-off'), btnSound.firstChild);
+      }
+      btnSound.classList.toggle('on', cfg.sound);
+      btnSound.setAttribute('aria-pressed', String(!!cfg.sound));
       $('#btn-abnormal').classList.toggle('on', cfg.abnormalOnly);
+      $('#btn-abnormal').setAttribute('aria-pressed', String(!!cfg.abnormalOnly));
       $('#w-abnormal').classList.toggle('on', cfg.abnormalOnly);
+      $('#w-abnormal').setAttribute('aria-pressed', String(!!cfg.abnormalOnly));
       $('#btn-labels').classList.toggle('on', S.showLabels);
+      $('#btn-labels').setAttribute('aria-pressed', String(!!S.showLabels));
+      const bf = $('#btn-full');
+      if (bf) bf.setAttribute('aria-pressed', String(!!document.fullscreenElement));
       document.documentElement.dataset.zoom = cfg.zoom;
       document.documentElement.dataset.theme = cfg.theme;
       document.documentElement.style.setProperty('--tile', cfg.tile + 'rem');
+      renderSoundBar();
+    }
+
+    function syncPlayBtn() {
+      const bp = $('#btn-play');
+      setIconText(bp, S.frame.playing ? 'pause' : 'play', S.frame.playing ? '暫停' : '播放');
+      bp.setAttribute('aria-pressed', String(!!S.frame.playing));
+    }
+
+    function closeSettings(restoreFocus) {
+      const pop = $('#settings');
+      if (pop.classList.contains('hidden')) return;
+      pop.classList.add('hidden');
+      $('#btn-settings').setAttribute('aria-expanded', 'false');
+      if (restoreFocus) $('#btn-settings').focus({ preventScroll: true });
     }
 
     function restartPolling() {
@@ -3607,9 +4216,11 @@
       // Feed
       $('#btn-feed').onclick = () => {
         const f = $('#feed'); f.classList.toggle('collapsed');
+        const isCollapsed = f.classList.contains('collapsed');
         const bf = $('#btn-feed');
         bf.textContent = '';
-        bf.appendChild(icon(f.classList.contains('collapsed') ? 'chevron-up' : 'chevron-down'));
+        bf.appendChild(icon(isCollapsed ? 'chevron-up' : 'chevron-down'));
+        bf.setAttribute('aria-expanded', String(!isCollapsed));
         setTimeout(() => map.updateSize(), 60);
       };
       $('#btn-clear-ev').onclick = () => {
@@ -3625,22 +4236,70 @@
       // Detail playback
       $('#btn-play').onclick = () => { S.frame.playing = !S.frame.playing; syncPlayBtn(); };
 
-      // Acknowledgement sheet
-      $('#ack-x').onclick = closeAckSheet;
-      $('#ack-cancel').onclick = closeAckSheet;
+      // Acknowledgement dialog
+      const ackDlg = $('#ack-dialog');
+      $('#ack-x').onclick = () => closeAckSheet();
+      $('#ack-cancel').onclick = () => closeAckSheet();
       $('#ack-ok').onclick = submitAck;
-      $('#ack-back').onclick = e => { if (e.target === $('#ack-back')) closeAckSheet(); };
+      ackDlg.addEventListener('click', e => { if (e.target === ackDlg) closeAckSheet(); });
+      ackDlg.addEventListener('cancel', e => { e.preventDefault(); closeAckSheet(); });
+      ackDlg.addEventListener('keydown', e => {
+        if (e.key !== 'Tab') return;
+        const focusables = [...ackDlg.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')]
+          .filter(el => !el.disabled && el.getClientRects().length > 0);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
+
+      // Sound prompt bar
+      $('#btn-sound-enable').onclick = () => {
+        setSoundMutedSession(false);
+        cfg.sound = true;
+        saveCfg();
+        syncControls();
+        unlockAudioAndTest();
+      };
+      $('#btn-sound-mute').onclick = () => {
+        setSoundMutedSession(true);
+        renderSoundBar();
+      };
 
       // Header buttons
-      $('#btn-sound').onclick = () => { cfg.sound = !cfg.sound; saveCfg(); syncControls(); if (cfg.sound) alarm('yellow'); };
+      $('#btn-sound').onclick = () => {
+        cfg.sound = !cfg.sound;
+        if (cfg.sound) setSoundMutedSession(false);
+        saveCfg();
+        syncControls();
+        if (cfg.sound) unlockAudioAndTest();
+      };
       $('#btn-full').onclick = () => {
         if (document.fullscreenElement) document.exitFullscreen();
         else document.documentElement.requestFullscreen().catch(() => { });
       };
-      $('#btn-settings').onclick = e => { e.stopPropagation(); $('#settings').classList.toggle('hidden'); };
+      document.addEventListener('fullscreenchange', () => {
+        const bf = $('#btn-full');
+        if (bf) bf.setAttribute('aria-pressed', String(!!document.fullscreenElement));
+      });
+      $('#btn-settings').onclick = e => {
+        e.stopPropagation();
+        const pop = $('#settings');
+        const opening = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !opening);
+        $('#btn-settings').setAttribute('aria-expanded', String(opening));
+      };
       document.addEventListener('click', e => {
         const p = $('#settings');
-        if (!p.classList.contains('hidden') && !p.contains(e.target) && e.target !== $('#btn-settings')) p.classList.add('hidden');
+        if (!p.classList.contains('hidden') && !p.contains(e.target) && !$('#btn-settings').contains(e.target)) {
+          closeSettings(false);
+        }
       });
 
       // Settings
@@ -3653,7 +4312,13 @@
       };
       $('#seg-tile').onclick = e => { const b = e.target.closest('button'); if (!b) return; cfg.tile = +b.dataset.v; saveCfg(); syncControls(); };
       $('#sw-raw').onclick = () => { cfg.raw = !cfg.raw; saveCfg(); syncControls(); renderAll(); };
-      $('#sw-sound').onclick = () => { cfg.sound = !cfg.sound; saveCfg(); syncControls(); if (cfg.sound) alarm('yellow'); };
+      $('#sw-sound').onclick = () => {
+        cfg.sound = !cfg.sound;
+        if (cfg.sound) setSoundMutedSession(false);
+        saveCfg();
+        syncControls();
+        if (cfg.sound) unlockAudioAndTest();
+      };
       $('#sw-notify').onclick = async () => {
         if (!cfg.notify && 'Notification' in window && Notification.permission !== 'granted') {
           const p = await Notification.requestPermission();
@@ -3695,7 +4360,17 @@
 
       // Keyboard — a duty desk should not need the mouse.
       document.addEventListener('keydown', e => {
-        if (e.target.matches('input, textarea')) {
+        const dlg = $('#ack-dialog');
+        if (dlg && dlg.open) return; // native <dialog> owns Escape & focus trap
+        if (!$('#settings').classList.contains('hidden')) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeSettings(true);
+          }
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.matches('input, textarea, select')) {
           if (e.key === 'Escape') e.target.blur();
           return;
         }
@@ -3712,7 +4387,6 @@
           case 'f': case 'F': $('#btn-full').click(); break;
           case 'ArrowLeft': if (S.selected) { e.preventDefault(); stepFrame(-1); } break;
           case 'ArrowRight': if (S.selected) { e.preventDefault(); stepFrame(1); } break;
-          case 'Escape': $('#settings').classList.add('hidden'); break;
         }
       });
     }
@@ -3793,6 +4467,7 @@
 
       syncLayout();
       if (!isMobile() && cfg.mode && cfg.mode !== 'console') setMode(cfg.mode);
+      renderSoundBar();
 
       // Deep link: console.html?cam=<name>
       const want = qs.get('cam');
