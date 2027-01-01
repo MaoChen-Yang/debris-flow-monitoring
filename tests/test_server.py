@@ -578,6 +578,224 @@ def test_events_skips_bad_json_and_clamps_tail_bytes(tmp_path: Path):
     assert data["events"][0]["curr"] == "yellow"
 
 
+def _ev_line(rec: dict) -> str:
+    return json.dumps(rec, ensure_ascii=False) + "\n"
+
+
+def _alert_rec(ts: str, cam: str, prev: str = "green", curr: str = "yellow") -> dict:
+    return {"ts": ts, "event": "alert_change", "camera": cam, "prev": prev, "curr": curr, "yellowReason": "muddy_dominant", "redReason": ""}
+
+
+def _fail_rec(ts: str, cam: str, ev: str = "download_fail") -> dict:
+    return {"ts": ts, "event": ev, "camera": cam}
+
+
+def _frame_rec(ts: str, cam: str) -> dict:
+    return {"ts": ts, "event": "frame", "camera": cam, "alert": "green"}
+
+
+def test_events_reads_rotated_backups_newest_first_up_to_five(tmp_path: Path):
+    events_file = tmp_path / "logs" / "events.jsonl"
+    events_file.parent.mkdir(parents=True)
+
+    # .6 must NOT be read (only active + .1..5).
+    (events_file.parent / "events.jsonl.6").write_text(
+        _ev_line(_alert_rec("2026-01-01T00:00:00Z", "CamTooOld")), encoding="utf-8"
+    )
+    for idx in range(5, 0, -1):
+        lines = _ev_line(_alert_rec(f"2026-01-01T0{6 - idx}:00:00Z", f"CamB{idx}"))
+        if idx == 4:
+            lines += _ev_line(_fail_rec("2026-01-01T02:30:00Z", "CamFail", "decode_fail"))
+        if idx == 2:
+            lines += _ev_line(_fail_rec("2026-01-01T04:30:00Z", "CamFail", "download_fail"))
+        (events_file.parent / f"events.jsonl.{idx}").write_text(lines, encoding="utf-8")
+    events_file.write_text(
+        _ev_line(_alert_rec("2026-01-01T06:00:00Z", "CamActive")), encoding="utf-8"
+    )
+
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        resp = _get("/api/events?tail_bytes=100000")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["available"] is True
+    assert [e["camera"] for e in data["events"]] == [
+        "CamActive", "CamB1", "CamB2", "CamB3", "CamB4", "CamB5",
+    ]
+    assert data["failures"] == {"CamFail": {"ts": "2026-01-01T04:30:00Z", "event": "download_fail"}}
+    assert data["truncated"] is True
+
+
+def test_events_tail_boundary_mid_line_vs_exact_line_start(tmp_path: Path):
+    events_file = tmp_path / "logs" / "events.jsonl"
+    events_file.parent.mkdir(parents=True)
+
+    # Build a file > 1024 bytes (min clamped tail_bytes).
+    # First line is a filler alert we expect either cut off or skipped cleanly.
+    l_old = _ev_line(_alert_rec("2026-01-01T01:00:00Z", "CamOld"))
+    l_exact = _ev_line(_alert_rec("2026-01-01T02:00:00Z", "CamExact"))
+    # Pad l_tail so len(l_exact + l_tail) == 1024 bytes exactly.
+    pad_len = 1024 - len(l_exact.encode("utf-8")) - len(_ev_line(_frame_rec("2026-01-01T02:01:00Z", "P")).encode("utf-8"))
+    l_pad = _ev_line(_frame_rec("2026-01-01T02:01:00Z", "P" + ("x" * pad_len)))
+    assert len((l_exact + l_pad).encode("utf-8")) == 1024
+
+    # Case 1: tail_bytes=1024 lands EXACTLY at the start of l_exact (byte before is '\n').
+    events_file.write_bytes((l_old + l_exact + l_pad).encode("utf-8"))
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        resp_exact = _get("/api/events?tail_bytes=1024")
+    assert resp_exact.status_code == 200
+    d_exact = resp_exact.json()
+    assert [e["camera"] for e in d_exact["events"]] == ["CamExact"]
+    assert d_exact["truncated"] is True
+
+    # Case 2: tail_bytes=1024 lands MID-LINE inside l_exact (shifted by +5 bytes).
+    l_newest = _ev_line(_alert_rec("2026-01-01T03:00:00Z", "CamNewest"))
+    empty_frame_len = len(_ev_line(_frame_rec("2026-01-01T02:02:00Z", "")).encode("utf-8"))
+    pad_mid = 1024 - len(l_newest.encode("utf-8")) - len(l_exact.encode("utf-8")) - empty_frame_len + 5
+    assert pad_mid > 0
+    trailing_pad = _ev_line(_frame_rec("2026-01-01T02:02:00Z", "Z" * pad_mid))
+    assert len((l_exact + trailing_pad + l_newest).encode("utf-8")) == 1029
+    events_file.write_bytes((l_old + l_exact + trailing_pad + l_newest).encode("utf-8"))
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        resp_mid = _get("/api/events?tail_bytes=1024")
+    assert resp_mid.status_code == 200
+    d_mid = resp_mid.json()
+    # CamExact was cut in half -> dropped; CamNewest intact -> kept.
+    assert [e["camera"] for e in d_mid["events"]] == ["CamNewest"]
+    assert d_mid["truncated"] is True
+
+
+def test_events_mixed_legacy_backup_and_early_alert_preserved(tmp_path: Path):
+    events_file = tmp_path / "logs" / "events.jsonl"
+    events_file.parent.mkdir(parents=True)
+
+    # Legacy .1 has an early alert followed by many frame records; active has only frames.
+    legacy = _ev_line(_alert_rec("2026-01-01T01:00:00Z", "EarlyCam"))
+    legacy += "".join(_ev_line(_frame_rec(f"2026-01-01T01:00:{i:02d}Z", "Noise")) for i in range(1, 25))
+    (events_file.parent / "events.jsonl.1").write_text(legacy, encoding="utf-8")
+    events_file.write_text(_ev_line(_frame_rec("2026-01-01T02:00:00Z", "Noise")), encoding="utf-8")
+
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        resp = _get("/api/events?tail_bytes=100000")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert [e["camera"] for e in data["events"]] == ["EarlyCam"]
+    assert data["truncated"] is False
+
+
+def test_events_dedups_inode_on_mid_read_rotation(tmp_path: Path):
+    events_file = tmp_path / "logs" / "events.jsonl"
+    events_file.parent.mkdir(parents=True)
+    b1 = events_file.parent / "events.jsonl.1"
+    b2 = events_file.parent / "events.jsonl.2"
+
+    b1.write_text(_ev_line(_alert_rec("2026-01-01T01:00:00Z", "OldCam")), encoding="utf-8")
+    events_file.write_text(_ev_line(_alert_rec("2026-01-01T02:00:00Z", "ActiveCam")), encoding="utf-8")
+
+    real_open = open
+    rotated = False
+
+    def rotating_open(file, *args, **kwargs):
+        nonlocal rotated
+        p = Path(file)
+        if not rotated and p == b1:
+            rotated = True
+            os.replace(b1, b2)
+            os.replace(events_file, b1)
+            events_file.write_text(_ev_line(_alert_rec("2026-01-01T03:00:00Z", "NewCam")), encoding="utf-8")
+        return real_open(file, *args, **kwargs)
+
+    with mock.patch.object(server, "EVENTS_FILE", events_file), \
+         mock.patch("builtins.open", side_effect=rotating_open):
+        resp = _get("/api/events?tail_bytes=100000")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    # ActiveCam and OldCam must appear once each (no duplicate ActiveCam, no dropped OldCam).
+    assert [e["camera"] for e in data["events"]] == ["ActiveCam", "OldCam"]
+    assert data["truncated"] is False
+
+
+def test_events_skips_unreadable_backup_and_reads_when_active_missing(tmp_path: Path):
+    events_file = tmp_path / "logs" / "events.jsonl"
+    events_file.parent.mkdir(parents=True)
+    b1 = events_file.parent / "events.jsonl.1"
+    b2 = events_file.parent / "events.jsonl.2"
+
+    # Active missing, .1 unreadable, .2 readable.
+    b1.write_text(_ev_line(_alert_rec("2026-01-01T02:00:00Z", "LockedCam")), encoding="utf-8")
+    b2.write_text(_ev_line(_alert_rec("2026-01-01T01:00:00Z", "OlderCam")), encoding="utf-8")
+
+    real_open = open
+
+    def fail_b1(file, *args, **kwargs):
+        if Path(file) == b1:
+            raise PermissionError("backup locked")
+        return real_open(file, *args, **kwargs)
+
+    with mock.patch.object(server, "EVENTS_FILE", events_file), \
+         mock.patch("builtins.open", side_effect=fail_b1):
+        resp = _get("/api/events?tail_bytes=100000")
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["available"] is True
+    assert [e["camera"] for e in data["events"]] == ["OlderCam"]
+    assert data["truncated"] is False
+
+
+def test_events_truncated_exact_budget_with_and_without_backup(tmp_path: Path):
+    events_file = tmp_path / "logs" / "events.jsonl"
+    events_file.parent.mkdir(parents=True)
+
+    base_line = _ev_line(_alert_rec("2026-01-01T02:00:00Z", "ExactActive"))
+    pad_len = 1024 - len(base_line.encode("utf-8")) - len(_ev_line(_frame_rec("2026-01-01T02:01:00Z", "")).encode("utf-8"))
+    content = (base_line + _ev_line(_frame_rec("2026-01-01T02:01:00Z", "a" * pad_len))).encode("utf-8")
+    assert len(content) == 1024
+    events_file.write_bytes(content)
+
+    # No backup -> exact fit is NOT truncated.
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        r_no_backup = _get("/api/events?tail_bytes=1024")
+    assert r_no_backup.status_code == 200
+    assert [e["camera"] for e in r_no_backup.json()["events"]] == ["ExactActive"]
+    assert r_no_backup.json()["truncated"] is False
+
+    # Add non-empty backup -> exact fit of active leaves older unread data -> truncated is True.
+    (events_file.parent / "events.jsonl.1").write_text(
+        _ev_line(_alert_rec("2026-01-01T01:00:00Z", "Older")), encoding="utf-8"
+    )
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        r_with_backup = _get("/api/events?tail_bytes=1024")
+    assert r_with_backup.status_code == 200
+    assert [e["camera"] for e in r_with_backup.json()["events"]] == ["ExactActive"]
+    assert r_with_backup.json()["truncated"] is True
+
+
+def test_events_respects_limit_and_returns_unavailable_when_none_exist(tmp_path: Path):
+    events_file = tmp_path / "logs" / "events.jsonl"
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        resp_missing = _get("/api/events")
+    assert resp_missing.status_code == 200
+    assert resp_missing.json()["available"] is False
+    assert resp_missing.json()["events"] == []
+
+    events_file.parent.mkdir(parents=True)
+    (events_file.parent / "events.jsonl.1").write_text(
+        _ev_line(_alert_rec("2026-01-01T01:00:00Z", "Cam1"))
+        + _ev_line(_alert_rec("2026-01-01T02:00:00Z", "Cam2")),
+        encoding="utf-8",
+    )
+    events_file.write_text(
+        _ev_line(_alert_rec("2026-01-01T03:00:00Z", "Cam3")), encoding="utf-8"
+    )
+    with mock.patch.object(server, "EVENTS_FILE", events_file):
+        resp_lim = _get("/api/events?limit=2&tail_bytes=100000")
+    assert resp_lim.status_code == 200
+    assert [e["camera"] for e in resp_lim.json()["events"]] == ["Cam3", "Cam2"]
+
+
 
 def test_cctv_urls_filtered_by_default(monkeypatch):
     monkeypatch.delenv("EXPOSE_CCTV_URLS", raising=False)
