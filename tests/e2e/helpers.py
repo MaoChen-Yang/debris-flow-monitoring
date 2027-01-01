@@ -6,7 +6,10 @@ import json
 import time
 from typing import Any
 
-FIXED_BASE = dt.datetime(2027, 1, 1, 12, 0, 0)
+# The console reads detector timestamps as browser-local time, so both the clock
+# and the browser context (see conftest) are pinned to Taiwan time.
+TIMEZONE_ID = "Asia/Taipei"
+FIXED_BASE = dt.datetime(2027, 1, 1, 12, 0, 0, tzinfo=dt.timezone(dt.timedelta(hours=8)))
 
 
 def fmt_ts(offset_sec: float, base: dt.datetime = FIXED_BASE) -> str:
@@ -14,7 +17,7 @@ def fmt_ts(offset_sec: float, base: dt.datetime = FIXED_BASE) -> str:
 
 
 def fmt_iso(offset_sec: float, base: dt.datetime = FIXED_BASE) -> str:
-    return (base + dt.timedelta(seconds=offset_sec)).isoformat() + "+08:00"
+    return (base + dt.timedelta(seconds=offset_sec)).isoformat()
 
 
 def make_camera(name: str, county: str = "測試縣", district: str = "虛擬鄉", lon: float = 120.95, lat: float = 23.72) -> dict[str, Any]:

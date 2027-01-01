@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from helpers import TIMEZONE_ID
+
 _REQUIRE_E2E = os.environ.get("DFM_REQUIRE_E2E") == "1"
 try:
     from playwright.sync_api import sync_playwright
@@ -63,7 +65,7 @@ def browser():
 @pytest.fixture
 def console_page(browser, static_server):
     """Provide an isolated page with external network blocked and error tracking."""
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, timezone_id=TIMEZONE_ID)
     ctx.set_default_timeout(10000)
     ctx.set_default_navigation_timeout(15000)
     page = ctx.new_page()

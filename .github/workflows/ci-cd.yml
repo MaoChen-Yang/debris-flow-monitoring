@@ -121,6 +121,8 @@ jobs:
         env:
           DFM_REQUIRE_E2E: "1"
         run: |
+          # The default shell has no pipefail, so "| tee" would hide test failures.
+          set -o pipefail
           python -m pytest -v --strict-markers -ra tests/e2e/ | tee /tmp/e2e.log
           if grep -Eq "[0-9]+ skipped|no tests ran" /tmp/e2e.log; then
             echo "ERROR: e2e tests were skipped or none ran"

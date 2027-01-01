@@ -453,9 +453,24 @@ def test_c_keyboard_only_ack_flow_and_dialog(console_page):
     assert post["eventKey"] == orig_event_key
     assert post["reason"] == "fp_noise"
 
+    # Focus lands on the row, not on the instant "取消處置" button: another Enter is harmless
+    assert page.evaluate("() => document.activeElement?.dataset?.cam") == c1
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(100)
+    assert len(mock.ack_posts) == 1
+
     # Ctrl+F must NOT trigger fullscreen
+    # (count button activations: requestFullscreen settles too late to assert on)
+    page.evaluate(
+        """() => {
+            window.__fullClicks = 0;
+            document.querySelector('#btn-full').onclick = () => { window.__fullClicks++; };
+        }"""
+    )
     page.keyboard.press("Control+f")
-    assert page.evaluate("() => !!document.fullscreenElement") is False
+    assert page.evaluate("() => window.__fullClicks") == 0
+    page.keyboard.press("f")
+    assert page.evaluate("() => window.__fullClicks") == 1
 
     # Settings popover Escape closes and returns focus to #btn-settings
     page.locator("#btn-settings").click()
@@ -604,3 +619,59 @@ def test_d_offline_display_gray_non_red_and_red_stays_red(console_page):
     s_row = page.locator(f"#queue .q-row[data-cam='{c_g_sl}']")
     assert "a-green" in (s_row.get_attribute("class") or "")
     assert "回報變慢" in s_row.inner_text()
+
+
+def test_b_second_yellow_episode_is_announced_again(console_page):
+    page = console_page
+    cams = make_fictional_fleet()[:2]
+    cam = cams[0]["攝影機名稱"]
+    mock = LiveMock(cams, {c["攝影機名稱"]: make_status("green") for c in cams})
+    _open_live(page, mock, use_clock=True)
+
+    for episode in (1, 2):
+        mock.status[cam] = make_status("yellow", ts_offset=episode * 10, yellow_reason="muddy_dominant")
+        _trigger_poll(page, use_clock=True)
+        assert page.locator("#toasts .toast.lv-yellow").count() == 1
+        assert page.locator("#live-yellow > *").count() == episode
+        mock.status[cam] = make_status("green", ts_offset=episode * 10 + 5)
+        _trigger_poll(page, use_clock=True)
+        assert page.locator("#toasts .toast").count() == 0
+
+
+def test_c_late_ack_reply_leaves_newer_dialog_alone(console_page):
+    page = console_page
+    cams = make_fictional_fleet()[:2]
+    c1, c2 = (c["攝影機名稱"] for c in cams)
+    red = {"red_since_offset": -60, "red_hold_offset": 86340, "red_reason": "debris_flow"}
+    mock = LiveMock(cams, {c1: make_status("red", **red), c2: make_status("red", **red)})
+    _open_live(page, mock, init_script="sessionStorage.setItem('ackApiKey', 'test-key');")
+
+    # Hold the first POST open in the page until the test releases it
+    page.evaluate(
+        """() => {
+            const real = window.fetch;
+            window.fetch = async (url, opts) => {
+                if (opts && opts.method === 'POST') await new Promise(r => { window.__release = r; });
+                return real(url, opts);
+            };
+        }"""
+    )
+    page.locator(f"#queue .q-row[data-cam='{c1}']").click()
+    page.locator("#d-ack").click()
+    page.locator("#ack-by").fill("陳值班")
+    page.locator("#ack-reasons .reason").first.click()
+    page.locator("#ack-ok").click()
+    page.wait_for_function("() => !!window.__release")
+    page.keyboard.press("Escape")
+
+    page.locator(f"#queue .q-row[data-cam='{c2}']").click()
+    page.locator("#d-ack").click()
+    page.evaluate("() => window.__release()")
+    page.wait_for_function(
+        "cam => S.viewByName.get(cam).acked", arg=c1
+    )
+    page.wait_for_timeout(100)
+    assert page.evaluate("() => document.querySelector('#ack-dialog').open")
+    assert c2 in page.locator("#ack-cam").inner_text()
+    assert page.locator("#ack-ok").is_enabled()
+    assert [p["camera"] for p in mock.ack_posts] == [c1]

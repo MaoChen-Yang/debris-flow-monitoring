@@ -1398,7 +1398,6 @@
       chartVis: Object.fromEntries(LABELS.map(l => [l, true])),
       showLabels: cfg.labels,
       activeAlerts: new Map(),  // key -> { key, cam, alert, eventKey, reason, county, district, ts, expiresAt }
-      announcedKeys: new Set(), // alert keys already sent to live regions
       mobileToastCollapsed: true
     };
     const MAX_EVENTS = 200;
@@ -1914,6 +1913,7 @@
             county: vm.meta.county || '',
             district: vm.meta.district || '',
             ts: now,
+            preAcked: vm.acked,
             expiresAt: vm.alert === 'red' ? null : now + YELLOW_TOAST_MS
           };
           S.activeAlerts.set(key, entry);
@@ -1923,6 +1923,7 @@
             const tid = setTimeout(() => {
               toastTimers.delete(key);
               S.activeAlerts.delete(key);
+              toastBtnCache.delete(key);
               renderToasts();
             }, YELLOW_TOAST_MS);
             toastTimers.set(key, tid);
@@ -1946,7 +1947,7 @@
         const expired = entry.expiresAt != null && now >= entry.expiresAt;
         const resolved = !vm
           || (entry.alert === 'red' && (vm.alert !== 'red' || vm.acked || vm.cleared))
-          || (entry.alert === 'yellow' && (vm.alert !== 'yellow' || vm.acked || vm.cleared));
+          || (entry.alert === 'yellow' && (vm.alert !== 'yellow' || (vm.acked && !entry.preAcked)));
         if (expired || resolved) {
           S.activeAlerts.delete(key);
           const tid = toastTimers.get(key);
@@ -1959,8 +1960,8 @@
     }
 
     function announceAlert(entry) {
-      if (S.announcedKeys.has(entry.key)) return;
-      S.announcedKeys.add(entry.key);
+      // Called once per fresh escalation, so polling never repeats it. Yellow has
+      // no per-episode key, so remembering keys would silence its next episode.
       const region = $(entry.alert === 'red' ? '#live-red' : '#live-yellow');
       if (!region) return;
       const reasonTxt = entry.reason ? `，${formatReason(entry.reason)}` : '';
@@ -3176,6 +3177,8 @@
       head.onclick = () => {
         if (forced) return;      // red stays open while it has anything in it
         if (summarise) {
+          // Expanding the summarised green section is the same intent as
+          // turning "異常優先" off; do that instead of fighting it.
           cfg.abnormalOnly = false;
           collapsed.delete(sec.id);
           saveCfg();
@@ -3204,7 +3207,13 @@
       let shown = 0;
       for (const sec of SECTIONS) {
         let items = list.filter(sec.test);
+        // "異常優先" keeps the green section as a one-line summary so 60
+        // healthy stations cannot bury the two that need attention.
         const summarise = cfg.abnormalOnly && sec.id === 'green' && !q && !S.kpiFilter;
+        // A search is an explicit request to see matches, so it overrides
+        // whatever the operator had folded away. A non-empty red section is
+        // never folded at all: a fold set some other day must not be able to
+        // hide today's debris flow behind a collapsed header.
         const forced = sec.cls === 's-red' && items.length > 0;
         const isShut = !forced && !q && (collapsed.has(sec.id) || summarise);
         if (!items.length) continue;
@@ -3307,6 +3316,8 @@
         row._right.appendChild(b);
       }
 
+      // A held red says when its event happened. Without that, this morning's
+      // debris flow is indistinguishable from one starting right now.
       if (vm.alert === 'red' && !vm.redLive && vm.redSince) {
         row._right.appendChild(el('span', 'badge gray', '鎖定中 ' + fmtClock(vm.redSince).slice(0, 5)));
       }
@@ -3337,6 +3348,8 @@
       $('#ev-count').textContent = S.events.length;
       const ackSig = [...S.acks.entries()].map(([k, v]) => `${k}:${v.action}:${v.eventKey}:${v.by}`).sort().join('|');
       const sig = `${S.events.length}#${S.events[0]?.ts?.getTime?.() || 0}#${ackSig}`;
+      // Rebuilding an unchanged feed on every poll would throw away the
+      // operator's scroll position while they are reading it.
       if (!S.events.length || sig === feedRendered) return;
       const prevScroll = body.scrollTop;
       const focusCam = document.activeElement?.closest?.('.ev')?.dataset?.cam || null;
@@ -3685,7 +3698,7 @@
     /* ==========================================================
        8b. Acknowledgement
        ========================================================== */
-    const ACK = { vm: null, action: 'ack', reason: null, opener: null, camName: null, submitting: false };
+    const ACK = { vm: null, action: 'ack', reason: null, opener: null, camName: null, submitting: false, token: 0 };
 
     function openAckSheet(vm, action) {
       // Snapshot target camera & event so background polling cannot retarget the dialog.
@@ -3703,6 +3716,7 @@
       ACK.camName = vm.name;
       ACK.opener = document.activeElement;
       ACK.submitting = false;
+      ACK.token++;
 
       $('#ack-title').textContent = action === 'clear_red' ? '解除紅燈鎖定' : '確認警報';
       const cam = $('#ack-cam');
@@ -3723,6 +3737,9 @@
         okBtn.disabled = true;
         okBtn.style.opacity = .45;
       } else if (action === 'clear_red') {
+        // Say plainly what this does and does not do. An operator who thinks
+        // they disarmed the detector when they did not is worse off than one
+        // who was never offered the button.
         note.textContent = '解除只影響本板面的呈現：此測站會從紅燈區移出並標記為已解除。'
           + '偵測程式的 24 小時鎖定不受影響，仍會持續判定為紅燈。';
         note.classList.remove('hidden');
@@ -3762,10 +3779,10 @@
 
       const dlg = $('#ack-dialog');
       if (dlg && !dlg.open) dlg.showModal();
-      setTimeout(() => $('#ack-by').focus(), 20);
+      $('#ack-by').focus();
     }
 
-    function closeAckSheet() {
+    function closeAckSheet(submitted) {
       const dlg = $('#ack-dialog');
       const opener = ACK.opener;
       const camName = ACK.camName;
@@ -3775,12 +3792,15 @@
       ACK.camName = null;
       ACK.submitting = false;
 
-      if (opener && opener.isConnected && !opener.disabled && opener.getClientRects().length > 0) {
-        opener.focus({ preventScroll: true });
-      } else if (camName && rowCache.has(camName)) {
-        const row = rowCache.get(camName);
-        if (row.isConnected && row.getClientRects().length > 0) row.focus({ preventScroll: true });
-      }
+      // After a successful submit the opener has become "取消處置", which acts
+      // without asking. Land on the station row so a repeated Enter cannot undo
+      // the record that was just written.
+      const usable = n => n && n !== document.body && n.isConnected && !n.disabled && n.getClientRects().length > 0;
+      const row = rowCache.get(camName);
+      const order = submitted === true ? [row] : [opener, row];
+      const target = order.find(usable);
+      if (target) target.focus({ preventScroll: true });
+      else if (submitted === true && document.activeElement === opener && opener) opener.blur();
     }
 
     async function submitAck() {
@@ -3800,21 +3820,24 @@
       S.operator = by;
       writeLS(LS + '.operator', by);
 
+      // Esc may close this dialog and open another before the reply arrives; a
+      // late reply must not close or write into the newer one.
+      const token = ACK.token;
       ACK.submitting = true;
       const okBtn = $('#ack-ok');
       okBtn.disabled = true;
       okBtn.textContent = '送出中…';
       try {
         const ok = await sendAck(vm, ACK.action, ACK.reason, text);
-        if (ok) closeAckSheet();
+        if (token !== ACK.token || ACK.vm !== vm) return;
+        if (ok) closeAckSheet(true);
         else fail('送出失敗，請確認伺服器連線後再試。');
       } finally {
-        ACK.submitting = false;
-        if (!DEMO) {
-          okBtn.disabled = false;
-          okBtn.style.opacity = '';
+        if (token === ACK.token) {
+          ACK.submitting = false;
+          okBtn.disabled = DEMO;
+          okBtn.textContent = '送出';
         }
-        okBtn.textContent = '送出';
       }
     }
 
@@ -4032,6 +4055,8 @@
     function syncLayout() {
       const mobile = isMobile();
       if (mobile) {
+        // The video wall is a wide-screen affordance; there is nothing useful
+        // to do with 63 tiles on a phone.
         if (!$('#wall-shell').classList.contains('hidden')) setMode('console');
         $('#app').dataset.mode = 'console';
         if (!$('#app').dataset.mtab) setMobileTab('queue');
@@ -4213,8 +4238,8 @@
 
       // Acknowledgement dialog
       const ackDlg = $('#ack-dialog');
-      $('#ack-x').onclick = closeAckSheet;
-      $('#ack-cancel').onclick = closeAckSheet;
+      $('#ack-x').onclick = () => closeAckSheet();
+      $('#ack-cancel').onclick = () => closeAckSheet();
       $('#ack-ok').onclick = submitAck;
       ackDlg.addEventListener('click', e => { if (e.target === ackDlg) closeAckSheet(); });
       ackDlg.addEventListener('cancel', e => { e.preventDefault(); closeAckSheet(); });
