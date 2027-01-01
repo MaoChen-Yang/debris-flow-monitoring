@@ -251,42 +251,22 @@ events_lock  = threading.Lock()
 metrics_lock = threading.Lock()
 infer_lock   = threading.Lock()
 
-def _rotate_events_if_needed():
-    """Rotate events.jsonl under events_lock when it exceeds EVENTS_MAX_BYTES."""
-    if not os.path.exists(EVENTS_JSONL):
-        return
-    try:
-        if os.path.getsize(EVENTS_JSONL) < EVENTS_MAX_BYTES:
-            return
-        for idx in range(EVENTS_BACKUP_COUNT - 1, 0, -1):
-            src = f'{EVENTS_JSONL}.{idx}'
-            dst = f'{EVENTS_JSONL}.{idx + 1}'
-            if os.path.exists(src):
-                os.replace(src, dst)
-        os.replace(EVENTS_JSONL, f'{EVENTS_JSONL}.1')
-    except OSError as e:
-        log.warning(f'rotate {EVENTS_JSONL} failed: {e}')
+def _rotate_if_needed(path: str, max_bytes: int, backup_count: int):
+    """Rotate path to path.1..path.<backup_count> once it reaches max_bytes.
 
-def log_event(event: str, cam: str, **payload):
-    rec = {'ts': datetime.utcnow().isoformat()+'Z', 'event': event, 'camera': cam, 'site': SITE_NAME}
-    rec.update(payload)
-    line = json.dumps(rec, ensure_ascii=False) + '\n'
-    with events_lock:
-        _rotate_events_if_needed()
-        with open(EVENTS_JSONL, 'a', encoding='utf-8') as f:
-            f.write(line)
-
-def _rotate_metrics_if_needed(path: str):
-    """Rotate a station metrics CSV under metrics_lock when it reaches METRICS_MAX_BYTES."""
+    Call with the file's lock held. Never raises: on failure (e.g. a reader
+    holding the file open on Windows) the caller keeps appending and the next
+    write retries.
+    """
     if not os.path.exists(path):
         return
     try:
-        if os.path.getsize(path) < METRICS_MAX_BYTES:
+        if os.path.getsize(path) < max_bytes:
             return
-        # Find the first empty slot in .1..METRICS_BACKUP_COUNT so a failed
-        # rename leaves a gap instead of shifting backups away on every retry.
-        k = METRICS_BACKUP_COUNT
-        for idx in range(1, METRICS_BACKUP_COUNT + 1):
+        # Find the first empty slot in .1..backup_count so a failed rename
+        # leaves a gap instead of shifting backups away on every retry.
+        k = backup_count
+        for idx in range(1, backup_count + 1):
             if not os.path.exists(f'{path}.{idx}'):
                 k = idx
                 break
@@ -296,12 +276,21 @@ def _rotate_metrics_if_needed(path: str):
     except OSError as e:
         log.warning(f'rotate {path} failed: {e}')
 
+def log_event(event: str, cam: str, **payload):
+    rec = {'ts': datetime.utcnow().isoformat()+'Z', 'event': event, 'camera': cam, 'site': SITE_NAME}
+    rec.update(payload)
+    line = json.dumps(rec, ensure_ascii=False) + '\n'
+    with events_lock:
+        _rotate_if_needed(EVENTS_JSONL, EVENTS_MAX_BYTES, EVENTS_BACKUP_COUNT)
+        with open(EVENTS_JSONL, 'a', encoding='utf-8') as f:
+            f.write(line)
+
 def append_metrics(cam: str, timestamp: str, prop: dict, conf: dict, alert: str, y_reason: str, r_reason: str):
     path = os.path.join(METRICS_DIR, f'{cam}.csv')
     hdr = ['timestamp'] + [f'{k}_prop' for k in LABELS] + [f'{k}_conf' for k in LABELS] + ['alert','yellowReason','redReason']
     row = [timestamp] + [prop.get(k,0) for k in LABELS] + [conf.get(k,0) for k in LABELS] + [alert, y_reason, r_reason]
     with metrics_lock:
-        _rotate_metrics_if_needed(path)
+        _rotate_if_needed(path, METRICS_MAX_BYTES, METRICS_BACKUP_COUNT)
         newfile = not os.path.exists(path)
         with open(path, 'a', newline='', encoding='utf-8') as f:
             w = csv.writer(f)
