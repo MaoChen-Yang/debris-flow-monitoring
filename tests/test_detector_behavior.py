@@ -99,6 +99,7 @@ class DetectorHarness:
         self.mod.CAM_STATUS_JS = str(tmp_path / "camera_status.json")
         self.mod.ALERT_STATE_FILE = str(tmp_path / "alert_state.json")
         self.mod.EVENTS_JSONL = str(tmp_path / "logs" / "events.jsonl")
+        self.mod.FRAMES_JSONL = str(tmp_path / "logs" / "frames.jsonl")
         self.mod.METRICS_DIR = str(tmp_path / "logs" / "metrics")
         Path(self.mod.METRICS_DIR).mkdir(parents=True, exist_ok=True)
         self.driver = FakeDriver(src=_make_data_url(100, 100))
@@ -124,6 +125,12 @@ class DetectorHarness:
 
     def read_events(self) -> list[dict[str, Any]]:
         path = Path(self.mod.EVENTS_JSONL)
+        if not path.exists():
+            return []
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    def read_frames(self) -> list[dict[str, Any]]:
+        path = Path(self.mod.FRAMES_JSONL)
         if not path.exists():
             return []
         return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -170,11 +177,12 @@ def test_empty_frame_and_clear_water_stay_green(harness: DetectorHarness):
     assert rows[0]["yellowReason"] == ""
     assert rows[0]["redReason"] == ""
 
-    events = harness.read_events()
-    assert len(events) == 1
-    assert events[0]["event"] == "frame"
-    assert events[0]["camera"] == cam
-    assert events[0]["alert"] == "green"
+    assert harness.read_events() == []
+    frames = harness.read_frames()
+    assert len(frames) == 1
+    assert frames[0]["event"] == "frame"
+    assert frames[0]["camera"] == cam
+    assert frames[0]["alert"] == "green"
 
     # Clear water frame keeps green.
     harness.clock.advance(1.0)
@@ -541,7 +549,8 @@ def test_red_hold_ignores_clear_keeps_expire_updates_rocks_and_backfills_since(h
     assert harness.read_status_file()[cam]["redReason"] == "large_rock_move"
 
     # No alert_change event during hold.
-    assert [e["event"] for e in harness.read_events()] == ["frame", "frame", "frame"]
+    assert harness.read_events() == []
+    assert [e["event"] for e in harness.read_frames()] == ["frame", "frame", "frame"]
 
     # Exact boundary: now == exp -> lock HAS expired, clears red_since_ts & red_reason_map -> green.
     harness.step(cam, clear_rock_b, at=exp)

@@ -54,6 +54,7 @@ MAX_STATUS_BYTES = 10 * 1024 * 1024         # 10 MB
 MAX_TAIL_BYTES = 10 * 1024 * 1024           # 10 MB
 MAX_METRICS_POINTS = 5000
 METRICS_BACKUP_COUNT = 3
+EVENTS_BACKUP_COUNT = 5
 JPEG_MAGIC_BYTES = b"\xff\xd8\xff"
 
 # Per-station staleness threshold for Prometheus debris_flow_cameras_stale (default 5 min)
@@ -505,60 +506,132 @@ def get_events(limit: int = 200, tail_bytes: int = 2_000_000):
     """
     Alert transitions, plus the most recent fetch failure per camera.
 
-    events.jsonl is append-only and already ~9.5 MB, dominated by per-frame
-    records, so only the tail is read. Failures are collapsed to one per camera:
-    the dashboard wants to know 'is this camera's feed broken right now', not to
-    receive two thousand individual failures.
+    Reads the tail of events.jsonl and, while tail_bytes budget remains,
+    continues through rotated backups (.1..EVENTS_BACKUP_COUNT) from newest to
+    oldest. The detector writes per-frame records to frames.jsonl, so
+    events.jsonl holds only alert transitions and failures; reading backups
+    preserves history across rotations and older mixed logs. Files are
+    deduplicated by (st_dev, st_ino) via fstat so a mid-read rotation neither
+    drops nor duplicates a file. Failures are collapsed to one latest entry per
+    camera: the dashboard wants to know 'is this camera's feed broken right
+    now', not to receive two thousand individual failures.
     """
-    result = {"events": [], "failures": {}, "available": EVENTS_FILE.exists()}
-    if not EVENTS_FILE.exists():
-        return result
-
     clamped_tail = max(1024, min(tail_bytes, MAX_TAIL_BYTES))
-    try:
-        size = EVENTS_FILE.stat().st_size
-        with open(EVENTS_FILE, "rb") as f:
-            start = max(0, size - clamped_tail)
-            f.seek(start)
-            blob = f.read()
-    except OSError as e:
-        logger.error(f"events read failed: {e}")
-        return result
+    candidates = [
+        (EVENTS_FILE, True),
+        *(
+            (EVENTS_FILE.with_name(f"{EVENTS_FILE.name}.{idx}"), False)
+            for idx in range(1, EVENTS_BACKUP_COUNT + 1)
+        ),
+    ]
 
-    lines = blob.decode("utf-8", errors="replace").split("\n")
-    if start > 0 and lines:
-        lines = lines[1:]         # first line is probably cut in half
-
+    remaining = clamped_tail
+    seen_ids = set()
     alerts = []
     failures = {}
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            rec = json.loads(line)
-        except (json.JSONDecodeError, ValueError):
-            continue              # the file already contains a few damaged lines
-        if not isinstance(rec, dict):
-            continue
-        ev, cam, ts = rec.get("event"), rec.get("camera"), rec.get("ts")
-        if not ev or not ts:
-            continue
-        if ev in _ALERT_EVENTS:
-            alerts.append({
-                "ts": ts, "camera": cam,
-                "prev": rec.get("prev"), "curr": rec.get("curr"),
-                "yellowReason": rec.get("yellowReason") or "",
-                "redReason": rec.get("redReason") or "",
-            })
-        elif ev in _FAILURE_EVENTS and cam:
-            failures[cam] = {"ts": ts, "event": ev}
+    found_any = False
+    truncated = False
+    stop_idx = len(candidates)
 
-    alerts.reverse()              # newest first
-    result["events"] = alerts[:max(1, min(limit, 1000))]
-    result["failures"] = failures
-    result["truncated"] = start > 0
-    return result
+    for idx, (candidate, is_current) in enumerate(candidates):
+        if remaining <= 0:
+            stop_idx = idx
+            break
+        try:
+            with open(candidate, "rb") as f:
+                st = os.fstat(f.fileno())
+                file_id = (st.st_dev, st.st_ino)
+                if st.st_ino != 0 and file_id in seen_ids:
+                    continue
+                found_any = True
+                size = st.st_size
+                if size == 0:
+                    if st.st_ino != 0:
+                        seen_ids.add(file_id)
+                    continue
+                if size <= remaining:
+                    start = 0
+                    blob = f.read()
+                    lead_byte = None
+                    remaining = max(0, remaining - len(blob))
+                else:
+                    start = size - remaining
+                    f.seek(start - 1)
+                    raw = f.read(remaining + 1)
+                    lead_byte = raw[:1]
+                    blob = raw[1:]
+                    remaining = 0
+                    truncated = True
+            if st.st_ino != 0:
+                seen_ids.add(file_id)
+        except FileNotFoundError:
+            continue
+        except OSError as e:
+            if is_current:
+                found_any = True
+                logger.error(f"events read failed: {e}")
+            else:
+                logger.warning(f"events backup read failed for {candidate.name}: {e}")
+            continue
+
+        if start > 0 and lead_byte != b"\n":
+            nl = blob.find(b"\n")
+            blob = b"" if nl == -1 else blob[nl + 1:]
+
+        file_alerts = []
+        file_failures = {}
+        for line in blob.decode("utf-8", errors="replace").split("\n"):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rec = json.loads(line)
+            except (json.JSONDecodeError, ValueError):
+                continue          # damaged lines must not break the timeline
+            if not isinstance(rec, dict):
+                continue
+            ev, cam, ts = rec.get("event"), rec.get("camera"), rec.get("ts")
+            if not ev or not ts:
+                continue
+            if ev in _ALERT_EVENTS:
+                file_alerts.append({
+                    "ts": ts, "camera": cam,
+                    "prev": rec.get("prev"), "curr": rec.get("curr"),
+                    "yellowReason": rec.get("yellowReason") or "",
+                    "redReason": rec.get("redReason") or "",
+                })
+            elif ev in _FAILURE_EVENTS and cam:
+                file_failures[cam] = {"ts": ts, "event": ev}
+
+        if file_alerts:
+            file_alerts.reverse()  # newest first within this file
+            alerts.extend(file_alerts)
+        for cam, info in file_failures.items():
+            failures.setdefault(cam, info)  # newer file already won
+
+    if not truncated:
+        extra = [(EVENTS_FILE.with_name(f"{EVENTS_FILE.name}.{EVENTS_BACKUP_COUNT + 1}"), False)]
+        for candidate, _ in (*candidates[stop_idx:], *extra):
+            try:
+                st = candidate.stat()
+            except OSError:
+                continue
+            file_id = (st.st_dev, st.st_ino)
+            if st.st_ino != 0 and file_id in seen_ids:
+                continue
+            if st.st_size > 0:
+                truncated = True
+                break
+
+    if not found_any:
+        return {"events": [], "failures": {}, "available": False}
+
+    return {
+        "events": alerts[:max(1, min(limit, 1000))],
+        "failures": failures,
+        "available": True,
+        "truncated": truncated,
+    }
 
 
 # ===== ACKNOWLEDGEMENT ROUTES =====

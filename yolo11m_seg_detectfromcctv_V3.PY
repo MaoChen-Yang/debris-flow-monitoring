@@ -6,14 +6,14 @@
 #   • 黃/紅燈邏輯：紅燈 hold 一天、黃燈退場、紅燈不被覆蓋
 #   • Rock 以 IoU 追蹤連續位移判定移動
 #   • 保留 history 影像 URL 串列（偵測圖 + 原圖；舊→新）
-#   • 日誌：logs/app.log(輪替) / logs/events.jsonl / logs/metrics/<cam>.csv
+#   • 日誌：logs/app.log(輪替) / logs/events.jsonl / logs/frames.jsonl / logs/metrics/<cam>.csv
 #   • 效能：Selenium Driver 於 worker 內重用、requests.Session() 共用
 #   • 抗 Timeout：自動掃頁面與 iframe 取第一個可用影像來源
 #   • 動態頻率：紅/黃燈自動提高偵測頻率（最早到期排程）
 #   • ★強化：支援 data:image;base64、page load timeout、history 留存可參數化
 # -------------------------------------------------
 
-import os, sys, time, json, threading, csv, logging, argparse, base64, re
+import os, sys, time, json, threading, csv, logging, argparse, base64, re, stat
 from logging.handlers import RotatingFileHandler
 from collections import deque, defaultdict, Counter
 from datetime import datetime
@@ -243,11 +243,15 @@ log = logging.getLogger('df-app')
 EVENTS_JSONL = str(LOG_DIR / 'events.jsonl')
 EVENTS_MAX_BYTES = 10_000_000
 EVENTS_BACKUP_COUNT = 5
+FRAMES_JSONL = str(LOG_DIR / 'frames.jsonl')
+FRAMES_MAX_BYTES = 10_000_000
+FRAMES_BACKUP_COUNT = 5
 METRICS_DIR  = 'logs/metrics'
 METRICS_MAX_BYTES = 5_000_000
 METRICS_BACKUP_COUNT = 3
 os.makedirs(METRICS_DIR, exist_ok=True)
 events_lock  = threading.Lock()
+frames_lock  = threading.Lock()
 metrics_lock = threading.Lock()
 infer_lock   = threading.Lock()
 
@@ -276,14 +280,23 @@ def _rotate_if_needed(path: str, max_bytes: int, backup_count: int):
     except OSError as e:
         log.warning(f'rotate {path} failed: {e}')
 
-def log_event(event: str, cam: str, **payload):
+def _append_jsonl(path: str, lock: threading.Lock, max_bytes: int, backup_count: int,
+                  event: str, cam: str, **payload):
     rec = {'ts': datetime.utcnow().isoformat()+'Z', 'event': event, 'camera': cam, 'site': SITE_NAME}
     rec.update(payload)
     line = json.dumps(rec, ensure_ascii=False) + '\n'
-    with events_lock:
-        _rotate_if_needed(EVENTS_JSONL, EVENTS_MAX_BYTES, EVENTS_BACKUP_COUNT)
-        with open(EVENTS_JSONL, 'a', encoding='utf-8') as f:
+    with lock:
+        _rotate_if_needed(path, max_bytes, backup_count)
+        with open(path, 'a', encoding='utf-8') as f:
             f.write(line)
+
+def log_event(event: str, cam: str, **payload):
+    _append_jsonl(EVENTS_JSONL, events_lock, EVENTS_MAX_BYTES, EVENTS_BACKUP_COUNT,
+                  event, cam, **payload)
+
+def log_frame(cam: str, alert: str):
+    _append_jsonl(FRAMES_JSONL, frames_lock, FRAMES_MAX_BYTES, FRAMES_BACKUP_COUNT,
+                  'frame', cam, alert=alert)
 
 def append_metrics(cam: str, timestamp: str, prop: dict, conf: dict, alert: str, y_reason: str, r_reason: str):
     path = os.path.join(METRICS_DIR, f'{cam}.csv')
@@ -356,12 +369,32 @@ def read_image_bytes(src: str, timeout=20):
     return download(src, timeout=timeout)
 
 _storage_lock  = threading.Lock()
-_storage_state = {'total': None, 'checked_ts': 0.0, 'cleaning': False}
+_storage_state = {
+    'total': None,
+    'checked_ts': 0.0,
+    'cleaning': False,
+    'pending_bytes': 0,
+    'retry_after': 0.0,
+}
 STORAGE_RESCAN_SEC = 300   # 沒有超標時，最多每 5 分鐘才重新掃描一次
+STORAGE_TRIM_RATIO = 0.9   # 超標時一次清到上限的 90%，避免剛清完又立刻重掃
+STORAGE_RETRY_SEC  = 60    # 清理後仍未低於目標（如刪除失敗）時的最小重試間隔
+_REPARSE_POINT_ATTR = getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0)
+
+def _is_reparse_point(entry: os.DirEntry) -> bool:
+    if not _REPARSE_POINT_ATTR:
+        return False
+    try:
+        st = entry.stat(follow_symlinks=False)
+    except OSError:
+        return True
+    return bool(getattr(st, 'st_file_attributes', 0) & _REPARSE_POINT_ATTR)
 
 def note_new_bytes(n: int):
     """把剛寫出的影像大小累加進快取總量，讓快取值不會隨時間低估。"""
     with _storage_lock:
+        if _storage_state['cleaning']:
+            _storage_state['pending_bytes'] += n
         if _storage_state['total'] is not None:
             _storage_state['total'] += n
 
@@ -371,58 +404,109 @@ def keep_under(folder, limit):
       而且每刪掉一個檔案就再全樹重掃一次（O(n²)）。63 台攝影機下等於每秒
       數十次全樹掃描，檔案一多就成為整個流程的主要瓶頸。
       改為：快取總量，僅在「尚未掃描 / 逾時 / 已超標」時才重新掃描，
-      且一次掃描就完成排序與刪除。
+      且一次掃描就完成排序與刪除。超標後一次清到上限的 STORAGE_TRIM_RATIO，
+      若清理後仍未低於目標（如刪除失敗），則至少間隔 STORAGE_RETRY_SEC 秒再重試。
     """
     now = time.time()
     with _storage_lock:
         total = _storage_state['total']
+        if _storage_state['cleaning'] or now < _storage_state['retry_after']:
+            return
         due = (total is None
                or (now - _storage_state['checked_ts']) > STORAGE_RESCAN_SEC
                or total > limit)
         # Single-cleaner flag: without it every worker that notices the
         # overage rescans the whole tree and they race deleting the same files.
-        if not due or _storage_state['cleaning']:
+        if not due:
             return
         _storage_state['cleaning'] = True
+        _storage_state['pending_bytes'] = 0
     try:
         _keep_under_scan(folder, limit)
     finally:
         with _storage_lock:
             _storage_state['cleaning'] = False
+            _storage_state['pending_bytes'] = 0
 
 
 def _keep_under_scan(folder, limit):
-
+    root_abs = os.path.abspath(folder)
     files = []
     total = 0
-    for dp, dirs, fs in os.walk(folder):
-        # Never trim the bundled demo images (oldest mtimes, deleted first).
-        if os.path.abspath(dp) == os.path.abspath(folder):
-            dirs[:] = [d for d in dirs if d != 'demo']
-        for f in fs:
-            p = os.path.join(dp, f)
-            try:
-                st = os.stat(p)
-            except OSError:
-                continue
-            files.append((st.st_mtime, st.st_size, p))
-            total += st.st_size
+    stack = [root_abs]
+    while stack:
+        dp = stack.pop()
+        try:
+            with os.scandir(dp) as it:
+                for entry in it:
+                    try:
+                        # Do not follow symlinks or Windows directory junctions.
+                        if entry.is_symlink():
+                            continue
+                        if entry.is_dir(follow_symlinks=False):
+                            # Never trim the bundled demo images (oldest mtimes, deleted first).
+                            if dp == root_abs and entry.name == 'demo':
+                                continue
+                            if _is_reparse_point(entry):
+                                continue
+                            stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            st = entry.stat(follow_symlinks=False)
+                            files.append((st.st_mtime, st.st_size, entry.path))
+                            total += st.st_size
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+
+    target = limit * STORAGE_TRIM_RATIO
+    trimmed = False
+    deleted_count = 0
+    freed_bytes = 0
+    failed_count = 0
+    first_err_type = None
 
     if total > limit and files:
+        trimmed = True
         files.sort()  # 最舊的先刪
         for _, size, p in files:
-            if total <= limit:
+            if total <= target:
                 break
             try:
                 os.remove(p)
                 total -= size
-                log.warning(f"Storage limit trimming: removed {p}")
+                deleted_count += 1
+                freed_bytes += size
             except OSError as e:
-                log.error(f"Remove file failed: {e}")
+                failed_count += 1
+                if first_err_type is None:
+                    first_err_type = type(e).__name__
 
+    done_ts = time.time()
     with _storage_lock:
-        _storage_state['total'] = total
-        _storage_state['checked_ts'] = time.time()
+        pending = _storage_state['pending_bytes']
+        _storage_state['pending_bytes'] = 0
+        new_total = total + pending
+        _storage_state['total'] = new_total
+        _storage_state['checked_ts'] = done_ts
+        _storage_state['retry_after'] = (
+            done_ts + STORAGE_RETRY_SEC
+            if (total > limit or (total > target and failed_count > 0))
+            else 0.0
+        )
+
+    if trimmed:
+        if failed_count:
+            log.warning(
+                f"Storage limit trimming: removed {deleted_count} files, "
+                f"freed {freed_bytes} bytes, remaining {new_total} bytes, "
+                f"failed {failed_count} ({first_err_type})"
+            )
+        else:
+            log.warning(
+                f"Storage limit trimming: removed {deleted_count} files, "
+                f"freed {freed_bytes} bytes, remaining {new_total} bytes"
+            )
 
 def log_frame_summary(cam_name, res, frame_idx=None, frame_ms=None):
     names_src = getattr(res, 'names', None) or model.names
@@ -922,7 +1006,7 @@ def detect_once(cam, url, driver: webdriver.Chrome) -> bool:
             log.info(f'{cam} alert {prev_alert} -> {alert} ({red_reason or yellow_reason})')
             save_alert_state()   # 只在燈號改變時落地，一天約數百次而非每秒數十次
         else:
-            log_event('frame', cam, alert=alert)
+            log_frame(cam, alert)
         return True
 
     except Exception as e:

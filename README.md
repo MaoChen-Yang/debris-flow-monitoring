@@ -114,17 +114,18 @@ rm -f state/camera_status.json
 | `GET /camera_status.json` / `GET /api/status` | 各站即時狀態（缺檔時退回 `camera_status_demo.json`） |
 | `GET /cctv.json` / `GET /api/cctv` | 攝影機清單，預設不含影像連結網址（設 `EXPOSE_CCTV_URLS=1` 才回完整欄位；缺檔退回 `cctv_demo.json`） |
 | `GET /api/metrics/{站名}` | 該站歷史逐幀紀錄（合併目前檔與 `.1`～`.3` 輪替舊檔，依時間由舊到新；超量自動降採樣並保留燈號轉換點） |
-| `GET /api/events` | 燈號轉換歷史 + 各站最近一次影像抓取失敗（尾端讀取 `events.jsonl`） |
+| `GET /api/events` | 燈號轉換歷史 + 各站最近一次影像抓取失敗（自 `events.jsonl` 尾端往 `.1`～`.5` 讀取，總預算預設 2 MB） |
 | `GET /api/acks` | 各站目前處置狀態 |
 | `POST /api/acks` | 記錄確認／取消／解除，需帶 `by`、`reason` 與 `X-API-Key`（`ACK_API_KEY`，未設定時沿用 `SYNC_API_KEY`） |
 | `POST /api/sync/status` / `POST /api/sync/image` / `POST /api/cleanup` | 備用同步端點，需 `X-API-Key`（`SYNC_API_KEY`）驗證 |
 
-### 逐站 CSV 輪替與容量（`logs/metrics/`）
+### 日誌與影像保留量（`logs/`、`saved_images/`）
 
-判釋端寫入 `logs/metrics/<站名>.csv` 時以大小輪替：單檔達 `5,000,000` bytes（`METRICS_MAX_BYTES`）即輪替為 `.1`（最新）至 `.3`（最舊，共 `METRICS_BACKUP_COUNT = 3` 份舊檔），新檔寫入表頭；輪替失敗（例如 Windows 上讀取端正開啟檔案產生 `PermissionError`）會記 warning 並繼續附加到目前檔，不拋出例外。`GET /api/metrics/{站名}` 會合併目前檔與 `.1`～`.3`，略過修改時間早於查詢範圍的舊檔，並以 `(st_dev, st_ino)` 去重。
+- **`logs/events.jsonl` 與 `logs/frames.jsonl`**：皆以 `10,000,000` bytes × `5` 份舊檔輪替（上限各約 60 MB，合計 6 檔）。逐幀 `frame` 紀錄已拆至 `frames.jsonl`，`events.jsonl` 僅保留 `alert_change`、抓取失敗、`exception` 與 `driver_rebuild`。`GET /api/events` 在 `tail_bytes`（預設 2 MB）預算內由目前檔往 `.1`～`.5` 讀取，並以 `(st_dev, st_ino)` 去重。
+- **`logs/metrics/<站名>.csv`**：單檔達 `5,000,000` bytes（`METRICS_MAX_BYTES`）即輪替為 `.1`（最新）至 `.3`（最舊，共 `METRICS_BACKUP_COUNT = 3` 份舊檔），新檔寫入表頭；輪替失敗會記 warning 並繼續附加到目前檔，不拋出例外。`GET /api/metrics/{站名}` 合併目前檔與 `.1`～`.3`，略過修改時間早於查詢範圍的舊檔，並以 `(st_dev, st_ino)` 去重。
+- **`saved_images/`**：上限由 `--max-storage` 控制（預設 100 GiB，不碰 `demo/`）。超標後一次清理最舊檔案至上限的 90%（`STORAGE_TRIM_RATIO = 0.9`），未超標不刪；每次清理只輸出一行摘要 log。若因檔案被鎖定等原因仍未低於目標，會間隔 `STORAGE_RETRY_SEC`（預設 60 秒）再重試。
 
-- 容量估算（實測每列約 63 bytes）：單站最多 4 檔（目前檔 + 3 份舊檔）約 **20 MB**；63 站上限約 **1.26 GB**（`63 × 4 × 5 MB`）。
-- 保留天數不固定（依實際偵測頻率與每列長度浮動）。假設單站每 10 秒寫 1 列（8,640 列/日），20 MB 約可存 317,460 列 ≈ 36.7 天；若每 1 秒 1 列（86,400 列/日），則約 3.7 天。細節見 [docs/deployment-migration.md](docs/deployment-migration.md)。
+> 保留時間**不固定**，以下僅為**單次夜間試跑的估算**（63 站約每秒 7.75 筆判釋）：`frame` 紀錄每筆約 148 bytes，過去占 `events.jsonl` 99% 以上（10 MB 約 2.4 小時寫滿，預設讀尾端 2 MB 僅剩約半小時歷史）；拆檔後 `frames.jsonl` 6 檔合計約可覆蓋 ~14.5 小時，`events.jsonl` 則不再被逐幀紀錄擠掉。影像約 3.9 MB/s（約 15 張/秒、平均約 250 KB），約 7.7 小時達 100 GiB 上限（一次清掉約 10 GiB）。CSV 單站上限約 20 MB、63 站上限約 1.26 GB。細節見 [docs/deployment-migration.md](docs/deployment-migration.md)。
 
 ### Prometheus 監控與告警
 
