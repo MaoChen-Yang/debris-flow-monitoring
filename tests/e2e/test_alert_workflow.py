@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from conftest import REPO_ROOT
 from helpers import FIXED_BASE, LiveMock, element_center_hits, make_fictional_fleet, make_status
 
 DEMO_RED_CAM = "示範溪中游觀測站"
@@ -675,3 +676,49 @@ def test_c_late_ack_reply_leaves_newer_dialog_alone(console_page):
     assert c2 in page.locator("#ack-cam").inner_text()
     assert page.locator("#ack-ok").is_enabled()
     assert [p["camera"] for p in mock.ack_posts] == [c1]
+
+
+# ======================================================================
+# Mobile: picking a station while the online (Leaflet) map is hidden
+# ======================================================================
+@pytest.mark.parametrize("base", ["emap", "photo2"])
+def test_mobile_row_tap_opens_detail_with_online_map(console_page, base):
+    page = console_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    # Serve one local image for every tile so the online map runs without the network
+    tile = REPO_ROOT / "saved_images" / "demo" / "demo_green.jpg"
+    page.route("https://wmts.nlsc.gov.tw/**", lambda r: r.fulfill(path=tile, content_type="image/jpeg"))
+    page.goto(f"{page._base_url}/web_gis/console.html?demo=1&base={base}")
+    page.wait_for_function("() => mapState.engine === 'leaflet' && !!mapState.lmap")
+    page.wait_for_selector("#queue .q-row")
+
+    def tab(name):
+        page.locator(f".mtab[data-mtab='{name}']").click()
+        page.wait_for_timeout(150)  # setMobileTab resizes the map after 60 ms
+
+    def center_offset():
+        """Distance in px between the selected station and the middle of the visible map."""
+        return page.evaluate(
+            """() => {
+                const m = S.byName.get(S.selected), map = mapState.lmap;
+                return map.latLngToContainerPoint([m.lat, m.lon]).distanceTo(map.getSize().divideBy(2));
+            }"""
+        )
+
+    # Map tab never opened: its container is 0 x 0
+    page.locator("#queue .q-row.a-red").first.click()
+    assert page.locator("#app").get_attribute("data-mtab") == "detail"
+    assert DEMO_RED_CAM in (page.locator(".d-name").text_content() or "")
+    hit = element_center_hits(page, "#d-ack")
+    assert hit["inView"] and hit["hitsSelf"], hit
+
+    # The map still works afterwards, and follows a station picked while it is hidden
+    tab("map")
+    assert page.locator(".leaflet-tile-loaded").count() > 0
+    tab("queue")
+    page.locator("#queue .q-row.a-yellow").first.click()
+    assert page.locator("#app").get_attribute("data-mtab") == "detail"
+    page.wait_for_timeout(500)  # flyTo lasts 350 ms
+    tab("map")
+    assert center_offset() < 5
+    assert page.evaluate("() => mapState.engine") == "leaflet", "must not have fallen back to the offline map"
