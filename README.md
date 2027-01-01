@@ -113,11 +113,18 @@ rm -f state/camera_status.json
 | `GET /api/stats` | 上傳與同步統計 |
 | `GET /camera_status.json` / `GET /api/status` | 各站即時狀態（缺檔時退回 `camera_status_demo.json`） |
 | `GET /cctv.json` / `GET /api/cctv` | 攝影機清單，預設不含影像連結網址（設 `EXPOSE_CCTV_URLS=1` 才回完整欄位；缺檔退回 `cctv_demo.json`） |
-| `GET /api/metrics/{站名}` | 該站近 24 小時逐幀紀錄（超量自動降採樣並保留燈號轉換點） |
+| `GET /api/metrics/{站名}` | 該站歷史逐幀紀錄（合併目前檔與 `.1`～`.3` 輪替舊檔，依時間由舊到新；超量自動降採樣並保留燈號轉換點） |
 | `GET /api/events` | 燈號轉換歷史 + 各站最近一次影像抓取失敗（尾端讀取 `events.jsonl`） |
 | `GET /api/acks` | 各站目前處置狀態 |
 | `POST /api/acks` | 記錄確認／取消／解除，需帶 `by`、`reason` 與 `X-API-Key`（`ACK_API_KEY`，未設定時沿用 `SYNC_API_KEY`） |
 | `POST /api/sync/status` / `POST /api/sync/image` / `POST /api/cleanup` | 備用同步端點，需 `X-API-Key`（`SYNC_API_KEY`）驗證 |
+
+### 逐站 CSV 輪替與容量（`logs/metrics/`）
+
+判釋端寫入 `logs/metrics/<站名>.csv` 時以大小輪替：單檔達 `5,000,000` bytes（`METRICS_MAX_BYTES`）即輪替為 `.1`（最新）至 `.3`（最舊，共 `METRICS_BACKUP_COUNT = 3` 份舊檔），新檔寫入表頭；輪替失敗（例如 Windows 上讀取端正開啟檔案產生 `PermissionError`）會記 warning 並繼續附加到目前檔，不拋出例外。`GET /api/metrics/{站名}` 會合併目前檔與 `.1`～`.3`，略過修改時間早於查詢範圍的舊檔，並以 `(st_dev, st_ino)` 去重。
+
+- 容量估算（實測每列約 63 bytes）：單站最多 4 檔（目前檔 + 3 份舊檔）約 **20 MB**；63 站上限約 **1.26 GB**（`63 × 4 × 5 MB`）。
+- 保留天數不固定（依實際偵測頻率與每列長度浮動）。假設單站每 10 秒寫 1 列（8,640 列/日），20 MB 約可存 317,460 列 ≈ 36.7 天；若每 1 秒 1 列（86,400 列/日），則約 3.7 天。細節見 [docs/deployment-migration.md](docs/deployment-migration.md)。
 
 ### Prometheus 監控與告警
 

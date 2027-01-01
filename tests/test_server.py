@@ -345,6 +345,221 @@ def test_metrics_downsampling_preserves_transitions_and_caps_max_points(tmp_path
         assert resp_big.status_code == 200
 
 
+CSV_HEADER = (
+    "timestamp,clear_water_prop,muddy_water_prop,debris_flow_prop,large_rock_prop,"
+    "clear_water_conf,muddy_water_conf,debris_flow_conf,large_rock_conf,"
+    "alert,yellowReason,redReason"
+)
+
+
+def _write_metrics_csv(path: Path, entries: list[tuple[datetime, str]], mtime: float | None = None) -> None:
+    lines = [CSV_HEADER]
+    for dt, alert in entries:
+        lines.append(f"{dt.strftime('%Y-%m-%d %H:%M:%S')},0.1,0.0,0.0,0.0,0.8,0.0,0.0,0.0,{alert},,")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+
+
+def test_metrics_merges_rotated_backups_oldest_to_newest(tmp_path: Path):
+    metrics_dir = tmp_path / "logs" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    now = datetime.now().replace(microsecond=0)
+
+    # Deliberately spread rows across .3, .2, .1, active including a shared second
+    # between .1 and active (green in .1, yellow in active) and an out-of-order row.
+    _write_metrics_csv(metrics_dir / "DemoMerge.csv.3", [(now - timedelta(minutes=40), "green")])
+    _write_metrics_csv(metrics_dir / "DemoMerge.csv.2", [(now - timedelta(minutes=30), "yellow")])
+    _write_metrics_csv(
+        metrics_dir / "DemoMerge.csv.1",
+        [
+            (now - timedelta(minutes=10), "green"),
+            (now - timedelta(minutes=20), "red"),  # out-of-order older timestamp
+        ],
+    )
+    _write_metrics_csv(
+        metrics_dir / "DemoMerge.csv",
+        [
+            (now - timedelta(minutes=10), "yellow"),  # same second as .1
+            (now - timedelta(minutes=1), "green"),
+        ],
+    )
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir):
+        resp = _get("/api/metrics/DemoMerge?hours=24")
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["camera"] == "DemoMerge"
+    assert body["truncated"] is False
+    got = [(p["t"], p["alert"]) for p in body["points"]]
+    expected = [
+        ((now - timedelta(minutes=40)).strftime("%Y-%m-%d %H:%M:%S"), "green"),
+        ((now - timedelta(minutes=30)).strftime("%Y-%m-%d %H:%M:%S"), "yellow"),
+        ((now - timedelta(minutes=20)).strftime("%Y-%m-%d %H:%M:%S"), "red"),
+        ((now - timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S"), "green"),
+        ((now - timedelta(minutes=10)).strftime("%Y-%m-%d %H:%M:%S"), "yellow"),
+        ((now - timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M:%S"), "green"),
+    ]
+    assert got == expected
+
+
+def test_metrics_returns_backups_when_active_missing(tmp_path: Path):
+    metrics_dir = tmp_path / "logs" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    now = datetime.now().replace(microsecond=0)
+
+    _write_metrics_csv(metrics_dir / "DemoOnlyBackup.csv.1", [(now - timedelta(minutes=5), "yellow")])
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir):
+        resp = _get("/api/metrics/DemoOnlyBackup?hours=24")
+
+    assert resp.status_code == 200
+    pts = resp.json()["points"]
+    assert len(pts) == 1
+    assert pts[0]["alert"] == "yellow"
+
+
+def test_metrics_skips_old_backup_without_opening(tmp_path: Path):
+    metrics_dir = tmp_path / "logs" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    now = datetime.now().replace(microsecond=0)
+
+    active = metrics_dir / "DemoMtime.csv"
+    old_backup = metrics_dir / "DemoMtime.csv.1"
+    _write_metrics_csv(active, [(now - timedelta(minutes=2), "green")])
+    # Put a recent-looking timestamp inside the old backup to prove it was skipped by mtime.
+    old_mtime = time.time() - 48 * 3600
+    _write_metrics_csv(old_backup, [(now - timedelta(minutes=10), "red")], mtime=old_mtime)
+
+    opened: list[Path] = []
+    real_open = open
+
+    def spy_open(file, *args, **kwargs):
+        try:
+            opened.append(Path(file))
+        except TypeError:
+            pass
+        return real_open(file, *args, **kwargs)
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir), \
+         mock.patch("builtins.open", side_effect=spy_open):
+        resp = _get("/api/metrics/DemoMtime?hours=24")
+
+    assert resp.status_code == 200
+    pts = resp.json()["points"]
+    assert len(pts) == 1
+    assert pts[0]["alert"] == "green"
+    assert active in opened
+    assert old_backup not in opened
+
+
+def test_metrics_downsampling_preserves_cross_file_transition(tmp_path: Path):
+    metrics_dir = tmp_path / "logs" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    base = datetime.now().replace(microsecond=0) - timedelta(minutes=80)
+
+    b1_entries = [(base + timedelta(minutes=i), "red" if i == 15 else "green") for i in range(30)]
+    cur_entries = [(base + timedelta(minutes=30 + i), "green") for i in range(30)]
+    _write_metrics_csv(metrics_dir / "DemoCrossDS.csv.1", b1_entries)
+    _write_metrics_csv(metrics_dir / "DemoCrossDS.csv", cur_entries)
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir):
+        resp = _get("/api/metrics/DemoCrossDS?hours=24&max_points=8")
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["truncated"] is True
+    assert any(p["alert"] == "red" for p in body["points"])
+    # Output remains oldest -> newest.
+    ts_list = [p["t"] for p in body["points"]]
+    assert ts_list == sorted(ts_list)
+
+
+def test_metrics_dedups_inode_when_rotated_mid_read(tmp_path: Path):
+    metrics_dir = tmp_path / "logs" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    now = datetime.now().replace(microsecond=0)
+
+    active = metrics_dir / "DemoMidRotate.csv"
+    b1 = metrics_dir / "DemoMidRotate.csv.1"
+    b2 = metrics_dir / "DemoMidRotate.csv.2"
+    _write_metrics_csv(b1, [(now - timedelta(minutes=20), "yellow")])
+    _write_metrics_csv(active, [(now - timedelta(minutes=5), "green")])
+
+    real_open = open
+    rotated = False
+
+    def rotating_open(file, *args, **kwargs):
+        nonlocal rotated
+        p = Path(file)
+        if not rotated and p == b1:
+            # Simulate rotation completing after active was read and closed:
+            # old .1 -> .2, old active -> .1, new active created.
+            rotated = True
+            os.replace(b1, b2)
+            os.replace(active, b1)
+            _write_metrics_csv(active, [(now - timedelta(minutes=1), "red")])
+        return real_open(file, *args, **kwargs)
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir), \
+         mock.patch("builtins.open", side_effect=rotating_open):
+        resp = _get("/api/metrics/DemoMidRotate?hours=24")
+
+    assert resp.status_code == 200
+    got = [(p["t"], p["alert"]) for p in resp.json()["points"]]
+    expected = [
+        ((now - timedelta(minutes=20)).strftime("%Y-%m-%d %H:%M:%S"), "yellow"),
+        ((now - timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M:%S"), "green"),
+    ]
+    assert got == expected
+
+
+def test_metrics_skips_corrupt_backup_and_keeps_500_for_active(tmp_path: Path):
+    metrics_dir = tmp_path / "logs" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    now = datetime.now().replace(microsecond=0)
+
+    active = metrics_dir / "DemoBadBackup.csv"
+    b1 = metrics_dir / "DemoBadBackup.csv.1"
+    b2 = metrics_dir / "DemoBadBackup.csv.2"
+    _write_metrics_csv(active, [(now - timedelta(minutes=1), "green")])
+    b1.write_bytes(b"\xff\xfe\x00invalid-utf8")
+    _write_metrics_csv(b2, [(now - timedelta(minutes=10), "yellow")])
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir):
+        resp = _get("/api/metrics/DemoBadBackup?hours=24")
+
+    assert resp.status_code == 200
+    alerts = [p["alert"] for p in resp.json()["points"]]
+    assert alerts == ["yellow", "green"]
+
+    # Active file OSError still returns 500.
+    real_open = open
+
+    def fail_active_open(file, *args, **kwargs):
+        if Path(file) == active:
+            raise PermissionError("active locked")
+        return real_open(file, *args, **kwargs)
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir), \
+         mock.patch("builtins.open", side_effect=fail_active_open):
+        err = _get("/api/metrics/DemoBadBackup?hours=24")
+    assert err.status_code == 500
+
+
+def test_metrics_backup_count_path_traversal_still_rejected(tmp_path: Path):
+    metrics_dir = tmp_path / "logs" / "metrics"
+    metrics_dir.mkdir(parents=True)
+    now = datetime.now().replace(microsecond=0)
+    outside = tmp_path / "secret.csv.1"
+    _write_metrics_csv(outside, [(now - timedelta(minutes=1), "red")])
+
+    with mock.patch.object(server, "METRICS_DIR", metrics_dir):
+        assert _get("/api/metrics/..%2fsecret?hours=24").status_code in (400, 404)
+        assert _get("/api/metrics/..secret?hours=24").status_code == 400
+
+
 # ===== GET /api/events =====
 
 def test_events_skips_bad_json_and_clamps_tail_bytes(tmp_path: Path):
