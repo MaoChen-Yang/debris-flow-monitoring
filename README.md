@@ -87,6 +87,7 @@ Linux 非 root 權限、舊版單檔掛載遷移、本機免 Docker 開發與 GP
 ```bash
 ruff check server.py alert_logic.py tests yolo11m_seg_detectfromcctv_V3.PY
 python -m pytest -v tests/
+# 前端互動測試（需另行安裝 requirements-e2e.txt 與 Chromium）：python -m pytest -v tests/e2e/
 ```
 
 GitHub Actions（[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)）在 PR 與 push `main` 時執行：
