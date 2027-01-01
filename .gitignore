@@ -54,3 +54,7 @@ noCCD_2.jpg
 # on, and the blanket rules above left it with no history or backup at all.
 # (Negations must follow the patterns they override.)
 !yolo11m_seg_detectfromcctv_V3.PY
+
+# Coverage artifacts
+.coverage
+.coverage.*

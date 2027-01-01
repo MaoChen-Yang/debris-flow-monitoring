@@ -1,0 +1,26 @@
+[tool.ruff]
+# 判釋端主程式副檔名為大寫 .PY，明確納入避免 ruff 預設略過
+extend-include = ["*.PY"]
+
+[tool.ruff.lint]
+# 先啟用錯誤與明確問題類規則，不做全檔格式化
+select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# 判釋端既有檔案刻意不修改（門檻與燈號邏輯維持原樣）；
+# 仍保留 E9（語法錯誤）與 F821（未定義名稱）等真錯誤檢查，
+# 僅忽略既有風格寫法與未使用 import：
+# - E401: 同行多個 import
+# - E701/E702: 單行 if / 分號陳述
+# - F401: 既有未使用的 selenium import
+"yolo11m_seg_detectfromcctv_V3.PY" = ["E401", "E701", "E702", "F401"]
+
+[tool.coverage.run]
+# 僅量測後端 Web API（server.py）；不含判釋端 yolo11m_seg_detectfromcctv_V3.PY
+source = ["server"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
+# 實測基準約 81.2%（376/463 statements）；設為略低的整數 80 避免無關小波動誤報，不含判釋端
+fail_under = 80

@@ -1,7 +1,7 @@
 # Local detection pipeline dependencies.
 #
-# requirements.txt covers only the FastAPI dashboard that Render deploys; it
-# deliberately excludes these because the cloud service never runs inference.
+# requirements.txt covers only the FastAPI web server (deployed via Docker);
+# it deliberately excludes these because the web service never runs inference.
 #
 #   pip install -r requirements-detector.txt
 #
@@ -23,18 +23,19 @@
 #   torch 2.5.1 + torchvision 0.20.1, CUDA 12.1
 # ---------------------------------------------------------------------------
 
-# Lower bounds only, so installing this never downgrades a working environment.
+# Lower bounds with next-major upper bounds, so installing this stays within
+# compatible major versions without downgrading a working environment.
 
 # --- YOLO11 inference (torch is a dependency of ultralytics - see note above) ---
-ultralytics>=8.3.0
-opencv-python>=4.10
-numpy>=2.0
+ultralytics>=8.3.0,<9
+opencv-python>=4.10,<5
+numpy>=2.0,<3
 
 # --- CCTV page scraping (yolo11m_seg_detectfromcctv_V3.PY) ---
 # selenium >=4.6 is required: create_driver() falls back to Selenium Manager to
 # auto-resolve a chromedriver matching the installed Chrome, so no driver needs
 # to be checked in. Chrome auto-updates; a pinned driver goes stale and used to
 # kill every worker thread at startup.
-selenium>=4.6
-requests>=2.31
-urllib3>=2.0
+selenium>=4.6,<5
+requests>=2.31,<3
+urllib3>=2.0,<3
