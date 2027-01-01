@@ -16,6 +16,7 @@ logs/
 saved_images/*
 !saved_images/demo/
 yolo11m_seg_detectfromcctv_V3.PY
+alert_logic.py
 requirements-detector.txt
 docs/
 tests/

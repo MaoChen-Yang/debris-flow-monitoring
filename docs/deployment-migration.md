@@ -93,7 +93,7 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
 ```
 
-啟動判釋程式（需自備 `weights/yolo11m-seg.pt` 與 `cctv.json`）：
+啟動判釋程式（需自備 `weights/yolo11m-seg.pt` 與 `cctv.json`，且 `alert_logic.py` 必須與 `yolo11m_seg_detectfromcctv_V3.PY` 放在同一資料夾）：
 
 ```bash
 python yolo11m_seg_detectfromcctv_V3.PY                          # 預設啟動

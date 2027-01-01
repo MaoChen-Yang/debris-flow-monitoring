@@ -1,6 +1,6 @@
 # 判釋與遲滯參數設計
 
-本文件說明線上即時判釋端 [`yolo11m_seg_detectfromcctv_V3.PY`](../yolo11m_seg_detectfromcctv_V3.PY) 的類別對應、門檻常數、兩段式紅燈遲滯防護，以及狀態持久化機制。
+本文件說明線上即時判釋端 [`yolo11m_seg_detectfromcctv_V3.PY`](../yolo11m_seg_detectfromcctv_V3.PY)（判定常數、岩塊位移追蹤與燈號遲滯已抽至同目錄的 [`alert_logic.py`](../alert_logic.py)）的類別對應、門檻常數、兩段式紅燈遲滯防護，以及狀態持久化機制。
 
 > **重要原則**：線上版與離線版 `debris_offline_inference.py` 的轉紅策略不同，屬**已知且刻意的設計**，請勿為了「兩邊一致」而修改其中一邊。
 
@@ -24,7 +24,7 @@
 
 ## 2. 判定門檻與遲滯常數
 
-以下數值對應 `yolo11m_seg_detectfromcctv_V3.PY` 第 196–204 行：
+以下數值定義於 [`alert_logic.py`](../alert_logic.py) 的同名常數（並由 `yolo11m_seg_detectfromcctv_V3.PY` 匯入沿用）：
 
 | 常數 | 預設值 | 用途 |
 |---|---|---|
@@ -51,7 +51,7 @@ prop_now[lbl] >= MIN_PROP or conf_now[lbl] >= BASE_CONF
 
 ### 動態偵測間隔
 
-紅／黃燈測站會自動提高抓圖與推論頻率（對應第 187–189 行，可透過 CLI 參數覆寫，最小下限 `0.2` 秒）：
+紅／黃燈測站會自動提高抓圖與推論頻率（對應 `yolo11m_seg_detectfromcctv_V3.PY` 的 `INTERVAL_GREEN`、`INTERVAL_YELLOW`、`INTERVAL_RED` 與 `_desired_interval_for`，可透過 CLI 參數覆寫，最小下限 `0.2` 秒）：
 
 | 當前燈號 | 參數 | 預設行為 |
 |---|---|---|

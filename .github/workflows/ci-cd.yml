@@ -31,20 +31,30 @@ jobs:
             ruff==0.17.8 \
             pytest==9.2.0 \
             httpx==0.29.0 \
-            pytest-cov==7.1.0
+            pytest-cov==7.1.0 \
+            numpy==2.4.6 \
+            requests==2.34.2 \
+            urllib3==2.8.1
 
-      - name: Lint with ruff (includes .PY detector)
+      - name: Lint with ruff (includes alert_logic.py and .PY detector)
         run: |
           ruff --version
-          ruff check --show-files server.py tests yolo11m_seg_detectfromcctv_V3.PY
-          ruff check server.py tests yolo11m_seg_detectfromcctv_V3.PY
+          ruff check --show-files server.py alert_logic.py tests yolo11m_seg_detectfromcctv_V3.PY
+          ruff check server.py alert_logic.py tests yolo11m_seg_detectfromcctv_V3.PY
 
       - name: Import check
-        run: python -c "import server; print(server.app.title)"
+        run: |
+          python -c "import server; print(server.app.title)"
+          python -c "import alert_logic; print('alert_logic ready:', alert_logic.HOLD_RED_SEC)"
 
-      # Coverage only measures server.py (excludes live detector yolo11m_seg_detectfromcctv_V3.PY)
-      - name: Run unit and smoke tests with coverage
-        run: python -m pytest -v --cov=server --cov-report=term-missing --cov-fail-under=80 tests/test_server.py
+      # Coverage only measures server.py here (excludes live detector yolo11m_seg_detectfromcctv_V3.PY)
+      - name: Run full test suite with server.py coverage
+        run: python -m pytest -v --cov=server --cov-report=term-missing --cov-fail-under=80 tests/
+
+      # Independent branch-coverage gate for extracted pure logic module (measured 100.00%: 101 stmts, 24 branches).
+      # Live detector yolo11m_seg_detectfromcctv_V3.PY remains excluded from coverage measurement.
+      - name: Run alert_logic branch coverage check
+        run: python -m pytest -v --cov=alert_logic --cov-branch --cov-report=term-missing --cov-fail-under=100 tests/test_alert_logic.py tests/test_detector_behavior.py
 
   validate-monitoring:
     name: Validate Prometheus config and rules
