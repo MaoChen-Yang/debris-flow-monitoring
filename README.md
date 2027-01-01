@@ -1,13 +1,13 @@
 # 🌊 土石流即時監測系統 | Debris Flow Monitoring System
 
-[![CI/CD](https://github.com/MyNetSucc/debris-flow-monitoring/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/MyNetSucc/debris-flow-monitoring/actions/workflows/ci-cd.yml)
+[![CI/CD](https://github.com/MaoChen-Yang/debris-flow-monitoring/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/MaoChen-Yang/debris-flow-monitoring/actions/workflows/ci-cd.yml)
 [![Docker Hub](https://img.shields.io/docker/v/ymc0/debris-flow-monitoring?sort=semver&label=Docker%20Hub)](https://hub.docker.com/r/ymc0/debris-flow-monitoring)
 [![Docker Pulls](https://img.shields.io/docker/pulls/ymc0/debris-flow-monitoring)](https://hub.docker.com/r/ymc0/debris-flow-monitoring)
-[![GitHub Pages Demo](https://img.shields.io/badge/GitHub%20Pages-Live%20Demo-0284c7)](https://mynetsucc.github.io/debris-flow-monitoring/)
+[![GitHub Pages Demo](https://img.shields.io/badge/GitHub%20Pages-Live%20Demo-0284c7)](https://maochen-yang.github.io/debris-flow-monitoring/)
 
 **自動幫值班人員盯著全台土石流觀測站的 CCTV 畫面，在出現濁流或土石流跡象時主動亮燈排優先序——解決人工無法同時監看上百支即時影像的問題。**
 
-- 🌐 **線上互動展示（免安裝）**：https://mynetsucc.github.io/debris-flow-monitoring/
+- 🌐 **線上互動展示（免安裝）**：https://maochen-yang.github.io/debris-flow-monitoring/
   （使用虛構站點與合成影像，不會將任何真實地點標記為發生土石流）
 
 ![值班監控台展示版截圖（使用虛構示範資料與合成影像）](docs/assets/console-demo.png)
@@ -207,6 +207,6 @@ rm -f state/camera_status.json
 
 Real-time debris-flow monitoring over Taiwan's CCTV network using **YOLO11-seg**, built so duty operators don't have to watch hundreds of live feeds manually. A containerized **FastAPI** backend (`server.py`), operations console (`web_gis/console.html`), and **Prometheus** alerting stack (`monitoring/`) surface red/yellow/green alerts and audit acknowledgements.
 
-- **Live demo**: https://mynetsucc.github.io/debris-flow-monitoring/ (`?demo=1`, fictional stations and synthetic frames only).
+- **Live demo**: https://maochen-yang.github.io/debris-flow-monitoring/ (`?demo=1`, fictional stations and synthetic frames only).
 - **Quick start**: Copy `camera_status_demo.json` to `state/camera_status.json`, run `docker compose up -d --build`, then open `http://localhost:8000/`.
 - **Deep dives**: [alert-hysteresis.md](docs/alert-hysteresis.md) (intentional two-step red alert and hysteresis constants) · [deployment-migration.md](docs/deployment-migration.md) (uid 10001, directory mount migration, env vars, local/GPU detector) · [known-gaps.md](docs/known-gaps.md) (unmapped `level` class, WMTS offline fallback, scope limits).
