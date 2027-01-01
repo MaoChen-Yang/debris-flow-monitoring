@@ -4,8 +4,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>土石流監測值班台 | Debris Flow Operations Console</title>
-  <meta name="description" content="土石流即時監測值班監控台 — 警報優先、相機健康度、事件時間軸">
+  <title>土石流監測值班台</title>
+  <meta name="description" content="土石流即時監測值班監控台；公開展示版使用虛構測站與合成影像，僅供介面與警報優先流程展示。">
+  <meta property="og:title" content="土石流監測值班台">
+  <meta property="og:description" content="警報優先佇列、單站影像檢視與離線地圖監控台。公開展示版使用虛構測站與合成影像，不代表真實地點狀況。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://maochen-yang.github.io/debris-flow-monitoring/web_gis/console.html?demo=1">
+  <meta property="og:image" content="https://maochen-yang.github.io/debris-flow-monitoring/docs/assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="土石流即時監測系統監控台展示畫面（虛構展示資料）">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23232c3d'/%3E%3Cpath d='M3 14.5L8.5 6.5L12 11.5L15 7.5L21 14.5' fill='none' stroke='%2338bdf8' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 11.5v9M9.5 18l2.5 2.5 2.5-2.5' fill='none' stroke='%2338bdf8' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 
   <style>
     /* ============================================================
@@ -147,11 +157,28 @@
     .brand { display: flex; align-items: center; gap: .6rem; flex: 0 0 auto; }
     .brand-mark {
       width: 2.3rem; height: 2.3rem; display: grid; place-items: center;
-      border-radius: var(--radius); background: linear-gradient(135deg, var(--accent), #6366f1);
-      font-size: 1.2rem;
+      border-radius: var(--radius); background: var(--bg-3); color: var(--accent);
+      border: 1px solid var(--line-strong);
+      font-size: 1.35rem;
     }
     .brand-txt h1 { margin: 0; font-size: 1.02rem; font-weight: 800; letter-spacing: .01em; }
-    .brand-txt p { margin: 0; font-size: .68rem; color: var(--fg-3); letter-spacing: .06em; text-transform: uppercase; }
+    .ico {
+      width: 1em; height: 1em; display: inline-block; vertical-align: -0.14em; flex: 0 0 auto;
+      fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .kpi .k-icon { display: inline-flex; align-items: center; justify-content: center; font-size: .95rem; line-height: 1; }
+    .kpi .k-top { display: inline-flex; align-items: center; gap: .35rem; }
+    .kpi .k-mobile-only { display: none; }
+    .kpi .k-desktop-only { display: inline; }
+    .badge .ico { width: .85em; height: .85em; vertical-align: -0.1em; }
+    .sec-head .ico { width: .95em; height: .95em; }
+    .demo-banner .demo-repo-link {
+      color: #fff; text-decoration: none; font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, .55); border-radius: 6px;
+      padding: .1rem .5rem; white-space: nowrap;
+      position: absolute; right: .8rem;
+    }
+    .demo-banner .demo-repo-link:hover { background: rgba(255, 255, 255, .16); }
 
     /* KPI pills double as filters — clicking one scopes the queue. */
     .kpis { display: flex; gap: .5rem; flex: 1 1 auto; min-width: 0; overflow: hidden; }
@@ -163,7 +190,6 @@
     }
     .kpi:hover { background: var(--bg-hover); }
     .kpi[aria-pressed="true"] { border-color: currentColor; background: var(--bg-3); }
-    .kpi .k-icon { font-size: .9rem; line-height: 1; }
     .kpi .k-num { font-size: 1.5rem; font-weight: 800; line-height: 1; font-family: var(--mono); }
     .kpi .k-lab { font-size: .7rem; color: var(--fg-2); line-height: 1.2; }
     .kpi .k-sub { font-size: .64rem; font-weight: 700; opacity: .85; }
@@ -235,7 +261,7 @@
        Settings popover
        ============================================================ */
     .popover {
-      position: absolute; top: calc(var(--header-h) - .4rem); right: .8rem;
+      position: absolute; top: calc(100% + .25rem); right: .8rem;
       width: 20rem; background: var(--bg-1); border: 1px solid var(--line-strong);
       border-radius: var(--radius-lg); box-shadow: var(--shadow); z-index: 60; padding: .9rem;
     }
@@ -372,7 +398,7 @@
        Center: map + event feed
        ============================================================ */
     .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-0); }
-    .map-wrap { flex: 1 1 auto; position: relative; min-height: 0; }
+    .map-wrap { flex: 1 1 auto; position: relative; min-height: 0; isolation: isolate; z-index: 0; }
     .map-layer { position: absolute; inset: 0; background: var(--bg-0); overflow: hidden; touch-action: none; user-select: none; }
     #map { z-index: 1; font-family: var(--font); }
     #map-svg { z-index: 1; }
@@ -385,7 +411,7 @@
     .map-island.style-clean { fill: var(--bg-1); stroke: var(--line-strong); }
     .map-island.style-grid { fill: var(--bg-2); stroke: var(--accent); stroke-opacity: .45; }
     .map-marker { cursor: pointer; }
-    .map-marker text { font-size: 11px; font-weight: 700; paint-order: stroke; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+    .map-marker text { font-weight: 700; paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
     .map-pulse { fill: none; stroke: var(--red); stroke-width: 2; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: svgPulse 1.8s ease-out infinite; }
     .map-pulse.p2 { animation-delay: .9s; }
     @keyframes svgPulse {
@@ -732,10 +758,10 @@
        forwarded; the label has to travel with it.
        ============================================================ */
     .demo-banner {
-      flex: 0 0 auto; z-index: 200;
+      flex: 0 0 auto; z-index: 200; position: relative;
       display: flex; align-items: center; justify-content: center;
       gap: .6rem; flex-wrap: wrap;
-      padding: .4rem .8rem; text-align: center;
+      padding: .4rem 5rem .4rem .8rem; text-align: center;
       background: repeating-linear-gradient(45deg, #b45309, #b45309 12px, #92400e 12px, #92400e 24px);
       color: #fff; font-size: .76rem; line-height: 1.35;
       box-shadow: 0 2px 10px rgba(0, 0, 0, .4);
@@ -745,6 +771,7 @@
     @media (max-width: 1100px) {
       .demo-banner { font-size: .68rem; padding: .35rem .5rem; }
       .demo-banner strong { font-size: .74rem; }
+      .demo-banner .demo-repo-link { position: static; }
     }
 
     /* ============================================================
@@ -798,15 +825,47 @@
         padding-bottom: env(safe-area-inset-bottom);
       }
 
-      /* The header keeps only what is readable at this width: the counts. */
+      /* The header wraps KPI counts onto a dedicated row so all 5 stay visible without scrolling. */
+      header.topbar {
+        height: auto;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        padding: .38rem .5rem;
+        gap: .35rem .5rem;
+      }
       .brand-txt, .clock, .tabs, #btn-full { display: none; }
-      .brand { margin-right: .2rem; }
-      .brand-mark { width: 1.9rem; height: 1.9rem; font-size: 1rem; }
-      .kpis { overflow-x: auto; scrollbar-width: none; }
-      .kpis::-webkit-scrollbar { display: none; }
-      .kpi { padding: .25rem .55rem .25rem .45rem; gap: .35rem; }
-      .kpi .k-num { font-size: 1.15rem; }
-      .kpi .k-lab { font-size: .6rem; }
+      .brand { margin-right: 0; }
+      .head-right { margin-left: auto; }
+      .brand-mark { width: 1.9rem; height: 1.9rem; font-size: 1.15rem; }
+      .kpis {
+        order: 3;
+        flex: 1 0 100%;
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: .25rem;
+        overflow: visible;
+      }
+      .kpi {
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: .14rem;
+        padding: .26rem .12rem;
+        min-height: 44px;
+        min-width: 0;
+        white-space: normal;
+        text-align: center;
+      }
+      .kpi .k-top { gap: .2rem; }
+      .kpi .k-icon { font-size: .78rem; }
+      .kpi .k-num { font-size: 1.05rem; }
+      .kpi .k-lab { font-size: .62rem; line-height: 1.15; }
+      .kpi .k-lab br { display: none; }
+      .kpi .k-desktop-only { display: none; }
+      .kpi .k-mobile-only { display: inline; }
+      .kpi .k-sub { display: block; font-size: .56rem; line-height: 1.1; }
+      .kpi .k-sub.hidden { display: none; }
       .conn { padding: .25rem .5rem; font-size: .66rem; }
       .conn span:not(.dot) { display: none; }
 
@@ -839,9 +898,9 @@
       .feed { --feed-h: 10.5rem; }
       .map-legend { display: none; }
       .map-note { display: none; }
-      .toasts { width: auto; left: .6rem; right: .6rem; top: calc(var(--header-h) + .4rem); }
-      .banner { left: .6rem; right: .6rem; transform: none; text-align: center; font-size: .74rem; }
-      .popover { left: .6rem; right: .6rem; width: auto; max-height: 76vh; overflow-y: auto; }
+      .toasts { width: auto; left: .6rem; right: .6rem; top: 6.4rem; }
+      .banner { left: .6rem; right: .6rem; top: 6.4rem; transform: none; text-align: center; font-size: .74rem; }
+      .popover { left: .6rem; right: .6rem; top: calc(100% + .25rem); width: auto; max-height: 76vh; overflow-y: auto; }
       .d-actions .act { flex: 1 1 45%; }
     }
 
@@ -854,42 +913,71 @@
 </head>
 
 <body>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-brand-slope" viewBox="0 0 24 24"><path d="M3 14.5L8.5 6.5L12 11.5L15 7.5L21 14.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 11.5v9M9.5 18l2.5 2.5 2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-total" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
+    <symbol id="i-alert-tri" viewBox="0 0 24 24"><path d="M12 4L21 19H3L12 4z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert-diamond" viewBox="0 0 24 24"><path d="M12 3.5L20.5 12L12 20.5L3.5 12Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-status-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-status-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 5-2 6.5-2 6.5h16s-2-1.5-2-6.5zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M9.3 4.6A6 6 0 0 1 18 9c0 1.8.2 3.2.6 4.2M18.6 15.5H4s2-1.5 2-6.5c0-1 .2-2 .6-2.8M10 19a2 2 0 0 0 4 0M3.5 3.5l17 17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M4.5 19.5h15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 9M4 4v5h5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2zM9 4.5v13M15 6.5v13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 20.5V4M5.5 5h12l-2.5 4.2L17.5 13.5h-12" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3-6.7 6.7-10.3-6.3z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.5 5.5L18.5 12L7.5 18.5Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4L21 19H3L12 4zM12 10v4M12 16.5v.1" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M6.4 6.4l11.2 11.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3.5 8a2 2 0 0 1 2-2h2l1.5-2h6L16.5 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.2" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.5s6.5-5.8 6.5-10.5a6.5 6.5 0 1 0-13 0c0 4.7 6.5 10.5 6.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5L11 13M10 6.5H6a2 2 0 0 0-2 2v9.5a2 2 0 0 0 2 2h9.5a2 2 0 0 0 2-2V14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="9" cy="9.5" r="1.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M20.5 15.5l-4.5-4.5L6.5 19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 7h11M8.5 12h11M8.5 17h11M4.5 7h.1M4.5 12h.1M4.5 17h.1" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M9.7 9.7a2.4 2.4 0 0 1 4.6.8c0 1.5-2.3 2-2.3 3.4M12 16.5v.1" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></symbol>
+  </svg>
+
   <!-- ===================== HEADER ===================== -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">🌊</div>
+      <div class="brand-mark"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-brand-slope"/></svg></div>
       <div class="brand-txt">
         <h1>土石流監測值班台</h1>
-        <p>Debris Flow Ops Console</p>
       </div>
       <span class="demo-chip hidden" id="demo-chip">示範資料</span>
     </div>
 
     <div class="kpis" id="kpis">
       <button class="kpi total" data-filter="all" aria-pressed="false" title="顯示全部測站">
-        <span class="k-icon">◎</span>
-        <span><span class="k-num" id="kpi-total">0</span></span>
-        <span class="k-lab">總數<br>測站</span>
+        <span class="k-top"><span class="k-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-total"/></svg></span><span class="k-num" id="kpi-total">0</span></span>
+        <span class="k-lab"><span class="k-desktop-only">總數<br>測站</span><span class="k-mobile-only">總數</span></span>
       </button>
       <button class="kpi red" data-filter="red" aria-pressed="false">
-        <span class="k-icon">▲</span>
-        <span><span class="k-num" id="kpi-red">0</span></span>
-        <span class="k-lab">紅燈警報<br><span id="kpi-red-sub" class="k-sub hidden"></span></span>
+        <span class="k-top"><span class="k-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert-tri"/></svg></span><span class="k-num" id="kpi-red">0</span></span>
+        <span class="k-lab"><span class="k-desktop-only">紅燈警報<br></span><span class="k-mobile-only">紅燈</span><span id="kpi-red-sub" class="k-sub hidden"></span></span>
       </button>
       <button class="kpi yellow" data-filter="yellow" aria-pressed="false">
-        <span class="k-icon">◆</span>
-        <span><span class="k-num" id="kpi-yellow">0</span></span>
-        <span class="k-lab">黃燈<br>警示</span>
+        <span class="k-top"><span class="k-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert-diamond"/></svg></span><span class="k-num" id="kpi-yellow">0</span></span>
+        <span class="k-lab"><span class="k-desktop-only">黃燈<br>警示</span><span class="k-mobile-only">黃燈</span></span>
       </button>
       <button class="kpi gray" data-filter="offline" aria-pressed="false">
-        <span class="k-icon">✕</span>
-        <span><span class="k-num" id="kpi-offline">0</span></span>
-        <span class="k-lab">停更<br>離線</span>
+        <span class="k-top"><span class="k-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-status-x"/></svg></span><span class="k-num" id="kpi-offline">0</span></span>
+        <span class="k-lab"><span class="k-desktop-only">停更<br>離線</span><span class="k-mobile-only">停更</span></span>
       </button>
       <button class="kpi green" data-filter="green" aria-pressed="false">
-        <span class="k-icon">●</span>
-        <span><span class="k-num" id="kpi-green">0</span></span>
-        <span class="k-lab">正常<br>回報</span>
+        <span class="k-top"><span class="k-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-status-circle"/></svg></span><span class="k-num" id="kpi-green">0</span></span>
+        <span class="k-lab"><span class="k-desktop-only">正常<br>回報</span><span class="k-mobile-only">正常</span></span>
       </button>
     </div>
 
@@ -908,9 +996,66 @@
         <button class="tab" data-mode="wall">影像牆</button>
         <button class="tab" data-mode="map">全圖</button>
       </div>
-      <button class="icon-btn" id="btn-sound" title="警報音效 (M)">🔕</button>
-      <button class="icon-btn" id="btn-settings" title="設定">⚙</button>
-      <button class="icon-btn" id="btn-full" title="全螢幕 (F)">⛶</button>
+      <button class="icon-btn" id="btn-sound" title="警報音效 (M)" aria-label="警報音效"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell-off"/></svg></button>
+      <button class="icon-btn" id="btn-settings" title="設定" aria-label="設定"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg></button>
+      <button class="icon-btn" id="btn-full" title="全螢幕 (F)" aria-label="全螢幕"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-maximize"/></svg></button>
+    </div>
+
+    <!-- ===================== SETTINGS ===================== -->
+    <div class="popover hidden" id="settings">
+      <h3>顯示</h3>
+      <div class="set-row">
+        <label>畫面比例<span class="hint">大螢幕請調大</span></label>
+        <div class="seg" id="seg-zoom">
+          <button data-v="md">中</button><button data-v="lg">大</button><button data-v="xl">特大</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label>佈景</label>
+        <div class="seg" id="seg-theme">
+          <button data-v="dark">深色</button><button data-v="light">亮色</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label>地圖底圖<span class="hint">斷網自動退回離線圖</span></label>
+        <div class="seg" id="seg-base">
+          <button data-v="emap">電子地圖</button><button data-v="photo2">正射影像</button><button data-v="svg">離線圖</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label>顯示原始影像<span class="hint">關閉時顯示 AI 標註結果</span></label>
+        <button class="switch" id="sw-raw"></button>
+      </div>
+
+      <div class="pop-divider"></div>
+      <h3>測站健康判定</h3>
+      <div class="set-row">
+        <label>回報變慢門檻<span class="hint">該站自身回報間隔的倍數</span></label>
+        <div><input class="num-in" type="number" id="in-stale" min="2" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">倍</span></div>
+      </div>
+      <div class="set-row">
+        <label>無回報門檻<span class="hint">同上，超過即視為停止回報</span></label>
+        <div><input class="num-in" type="number" id="in-offline" min="3" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">倍</span></div>
+      </div>
+      <div class="set-row">
+        <label>更新頻率</label>
+        <div><input class="num-in" type="number" id="in-poll" min="2" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">秒</span></div>
+      </div>
+
+      <div class="pop-divider"></div>
+      <h3>提示</h3>
+      <div class="set-row">
+        <label>新警報音效</label>
+        <button class="switch" id="sw-sound"></button>
+      </div>
+      <div class="set-row">
+        <label>桌面通知<span class="hint">需瀏覽器授權</span></label>
+        <button class="switch" id="sw-notify"></button>
+      </div>
+
+      <div class="pop-divider"></div>
+      <button class="link-btn" id="btn-export"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg> 匯出目前狀態 CSV</button><br>
+      <button class="link-btn" id="btn-reset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reset"/></svg> 重設所有設定</button>
     </div>
   </header>
 
@@ -924,63 +1069,6 @@
       <span id="m-last-inf">最後推論 --:--:--</span>
       <span id="m-data-age">尚未取得資料</span>
     </div>
-  </div>
-
-  <!-- ===================== SETTINGS ===================== -->
-  <div class="popover hidden" id="settings">
-    <h3>顯示</h3>
-    <div class="set-row">
-      <label>畫面比例<span class="hint">大螢幕請調大</span></label>
-      <div class="seg" id="seg-zoom">
-        <button data-v="md">中</button><button data-v="lg">大</button><button data-v="xl">特大</button>
-      </div>
-    </div>
-    <div class="set-row">
-      <label>佈景</label>
-      <div class="seg" id="seg-theme">
-        <button data-v="dark">深色</button><button data-v="light">亮色</button>
-      </div>
-    </div>
-    <div class="set-row">
-      <label>地圖底圖<span class="hint">斷網自動退回離線圖</span></label>
-      <div class="seg" id="seg-base">
-        <button data-v="emap">電子地圖</button><button data-v="photo2">正射影像</button><button data-v="svg">離線圖</button>
-      </div>
-    </div>
-    <div class="set-row">
-      <label>顯示原始影像<span class="hint">關閉時顯示 AI 標註結果</span></label>
-      <button class="switch" id="sw-raw"></button>
-    </div>
-
-    <div class="pop-divider"></div>
-    <h3>測站健康判定</h3>
-    <div class="set-row">
-      <label>回報變慢門檻<span class="hint">該站自身回報間隔的倍數</span></label>
-      <div><input class="num-in" type="number" id="in-stale" min="2" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">倍</span></div>
-    </div>
-    <div class="set-row">
-      <label>無回報門檻<span class="hint">同上，超過即視為停止回報</span></label>
-      <div><input class="num-in" type="number" id="in-offline" min="3" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">倍</span></div>
-    </div>
-    <div class="set-row">
-      <label>更新頻率</label>
-      <div><input class="num-in" type="number" id="in-poll" min="2" step="1"> <span style="font-size:.72rem;color:var(--fg-3)">秒</span></div>
-    </div>
-
-    <div class="pop-divider"></div>
-    <h3>提示</h3>
-    <div class="set-row">
-      <label>新警報音效</label>
-      <button class="switch" id="sw-sound"></button>
-    </div>
-    <div class="set-row">
-      <label>桌面通知<span class="hint">需瀏覽器授權</span></label>
-      <button class="switch" id="sw-notify"></button>
-    </div>
-
-    <div class="pop-divider"></div>
-    <button class="link-btn" id="btn-export">⬇ 匯出目前狀態 CSV</button><br>
-    <button class="link-btn" id="btn-reset">↺ 重設所有設定</button>
   </div>
 
   <!-- ===================== CONSOLE ===================== -->
@@ -1006,11 +1094,11 @@
         <div id="map" class="map-layer"></div>
         <div id="map-svg" class="map-layer hidden"></div>
         <div class="map-tools">
-          <button class="icon-btn" id="btn-fit" title="回到全島">🗺</button>
-          <button class="icon-btn" id="btn-zoom-in" title="放大">＋</button>
-          <button class="icon-btn" id="btn-zoom-out" title="縮小">－</button>
-          <button class="icon-btn" id="btn-next-alert" title="跳到下一個警報 (N)">⚑</button>
-          <button class="icon-btn" id="btn-labels" title="顯示／隱藏站名">🏷</button>
+          <button class="icon-btn" id="btn-fit" title="回到全島" aria-label="回到全島"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg></button>
+          <button class="icon-btn" id="btn-zoom-in" title="放大" aria-label="放大"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button class="icon-btn" id="btn-zoom-out" title="縮小" aria-label="縮小"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <button class="icon-btn" id="btn-next-alert" title="跳到下一個警報 (N)" aria-label="跳到下一個警報"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-flag"/></svg></button>
+          <button class="icon-btn" id="btn-labels" title="顯示／隱藏站名" aria-label="顯示或隱藏站名"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tag"/></svg></button>
         </div>
         <div class="map-layer-bar" id="map-layer-bar">
           <div class="seg" id="map-base-seg" role="group" aria-label="切換底圖">
@@ -1049,10 +1137,10 @@
           <span class="chip" id="ev-count">0</span>
           <span style="flex:1"></span>
           <button class="mini-btn" id="btn-clear-ev">清除</button>
-          <button class="icon-btn" id="btn-feed" style="width:1.8rem;height:1.8rem;font-size:.8rem">▾</button>
+          <button class="icon-btn" id="btn-feed" aria-label="收合或展開事件時間軸" style="width:1.8rem;height:1.8rem;font-size:.8rem"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
         </div>
         <div class="feed-body" id="feed-body">
-          <div class="empty" style="padding:1rem"><span class="big">🕓</span>本次連線尚未偵測到燈號變化</div>
+          <div class="empty" style="padding:1rem">本次連線尚未偵測到燈號變化</div>
         </div>
       </div>
     </section>
@@ -1063,10 +1151,10 @@
       <div class="panel-head">
         <h2>單站詳情</h2>
         <span class="spacer"></span>
-        <button class="mini-btn" id="btn-play" title="自動播放影像序列">⏸ 暫停</button>
+        <button class="mini-btn" id="btn-play" title="自動播放影像序列"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"/></svg> 暫停</button>
       </div>
       <div class="detail-body" id="detail">
-        <div class="empty" style="margin-top:4rem"><span class="big">👈</span>從左側佇列或地圖選擇一台攝影機</div>
+        <div class="empty" style="margin-top:4rem">從警報佇列或地圖選擇一台攝影機</div>
       </div>
     </aside>
   </div>
@@ -1090,10 +1178,10 @@
        "where are the cameras". -->
   <nav class="mtabs" id="mtabs">
     <button class="mtab active" data-mtab="queue">
-      <span class="mt-ico">⚠</span><span>警報</span><span class="mt-badge zero" id="mt-badge">0</span>
+      <span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warning"/></svg></span><span>警報</span><span class="mt-badge zero" id="mt-badge">0</span>
     </button>
-    <button class="mtab" data-mtab="map"><span class="mt-ico">🗺</span><span>地圖</span></button>
-    <button class="mtab" data-mtab="detail"><span class="mt-ico">📋</span><span>詳情</span></button>
+    <button class="mtab" data-mtab="map"><span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg></span><span>地圖</span></button>
+    <button class="mtab" data-mtab="detail"><span class="mt-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg></span><span>詳情</span></button>
   </nav>
 
   <div class="toasts" id="toasts"></div>
@@ -1104,7 +1192,7 @@
     <div class="sheet" id="ack-sheet" role="dialog" aria-modal="true" aria-labelledby="ack-title">
       <div class="sheet-head">
         <h3 id="ack-title">確認警報</h3>
-        <button class="icon-btn" id="ack-x" aria-label="關閉">✕</button>
+        <button class="icon-btn" id="ack-x" aria-label="關閉"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-status-x"/></svg></button>
       </div>
       <div class="sheet-cam" id="ack-cam"></div>
       <div class="sheet-note hidden" id="ack-note"></div>
@@ -1137,7 +1225,18 @@
       debris_flow: 'var(--c-debris)', large_rock: 'var(--c-rock)'
     };
     const ALERT_TW = { red: '紅燈警報', yellow: '黃燈警示', green: '綠燈正常', unknown: '無資料' };
-    const ALERT_ICON = { red: '▲', yellow: '◆', green: '●', unknown: '?' };
+    const ALERT_BADGE_TW = { red: '紅燈', yellow: '黃燈', green: '綠燈', unknown: '無資料' };
+    const ALERT_ICON_NAME = { red: 'alert-tri', yellow: 'alert-diamond', green: 'status-circle', unknown: 'status-x' };
+    const ALERT_REASON_TW = {
+      debris_flow: '偵測到土石流',
+      large_rock_move: '大型岩塊移動',
+      muddy_dominant: '濁水佔優勢',
+      muddy_vs_clear_overlap: '濁水與清水區域重疊'
+    };
+    function formatReason(code) {
+      if (!code) return '';
+      return ALERT_REASON_TW[code] || code;
+    }
     const LINK_TW = { live: '連線中', slow: '回報變慢', nodata: '無回報', fail: '影像抓取失敗' };
 
     // Acknowledgement reasons. Codes must match REASON_CODES in server.py.
@@ -1228,6 +1327,20 @@
       if (cls) n.className = cls;
       if (txt != null) n.textContent = txt;
       return n;
+    }
+    function icon(name, cls) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'ico' + (cls ? ' ' + cls : ''));
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '#i-' + name);
+      svg.appendChild(use);
+      return svg;
+    }
+    function setIconText(node, name, text) {
+      node.textContent = '';
+      node.append(icon(name), document.createTextNode(' ' + text));
     }
     function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
@@ -1363,9 +1476,14 @@
 
     function showDemoBanner() {
       const b = el('div', 'demo-banner');
+      const repoLink = el('a', 'demo-repo-link', '原始碼');
+      repoLink.href = 'https://github.com/MaoChen-Yang/debris-flow-monitoring';
+      repoLink.target = '_blank';
+      repoLink.rel = 'noopener';
       b.append(
         el('strong', null, '展示資料 · 非即時監測'),
-        el('span', null, '本頁測站名稱、位置與影像皆為虛構，僅供介面展示，不代表任何真實地點的狀況。')
+        el('span', null, '本頁測站名稱、位置與影像皆為虛構，僅供介面展示，不代表任何真實地點的狀況。'),
+        repoLink
       );
       document.body.insertBefore(b, document.body.firstChild);
       const chip = $('#demo-chip');
@@ -1466,14 +1584,18 @@
     function mergeServerEvents(list) {
       if (serverEventsLoaded || !list.length) return;
       serverEventsLoaded = true;
-      const seeded = list.map(e => ({
-        ts: new Date(e.ts),
-        cam: e.camera,
-        level: e.curr === 'red' ? 'red' : e.curr === 'yellow' ? 'yellow' : 'green',
-        msg: `${ALERT_TW[e.prev] || e.prev} → ${ALERT_TW[e.curr] || e.curr}` +
-          ((e.redReason || e.yellowReason) ? `｜${e.redReason || e.yellowReason}` : ''),
-        kind: 'alert', historic: true
-      })).filter(e => !isNaN(e.ts));
+      const seeded = list.map(e => {
+        const reasonCode = e.redReason || e.yellowReason || '';
+        return {
+          ts: new Date(e.ts),
+          cam: e.camera,
+          level: e.curr === 'red' ? 'red' : e.curr === 'yellow' ? 'yellow' : 'green',
+          msg: `${ALERT_TW[e.prev] || e.prev} → ${ALERT_TW[e.curr] || e.curr}` +
+            (reasonCode ? `｜${formatReason(reasonCode)}` : ''),
+          reasonCode,
+          kind: 'alert', historic: true
+        };
+      }).filter(e => !isNaN(e.ts));
       S.events = seeded.concat(S.events).slice(0, MAX_EVENTS);
       feedRendered = '';
     }
@@ -1634,7 +1756,8 @@
           addEvent({
             ts: new Date(), cam: vm.name, level: vm.alert,
             msg: `${ALERT_TW[pa] || pa} → ${ALERT_TW[vm.alert] || vm.alert}` +
-              (vm.reason ? `｜${vm.reason}` : ''),
+              (vm.reason ? `｜${formatReason(vm.reason)}` : ''),
+            reasonCode: vm.reason || '',
             kind: 'alert'
           });
           // A fresh escalation carries a new eventKey, so any previous
@@ -1692,8 +1815,14 @@
     function toast(vm) {
       const box = el('div', 'toast lv-' + vm.alert);
       const h = el('div', 't-head');
-      h.append(el('span', null, ALERT_ICON[vm.alert]), el('span', null, ALERT_TW[vm.alert]));
-      const b = el('div', 't-body', `${vm.name}｜${vm.meta.county}${vm.meta.district}` + (vm.reason ? `\n${vm.reason}` : ''));
+      h.append(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'), el('span', null, ALERT_TW[vm.alert]));
+      const b = el('div', 't-body');
+      b.append(document.createTextNode(`${vm.name}｜${vm.meta.county}${vm.meta.district}`));
+      if (vm.reason) {
+        const rs = el('div', null, formatReason(vm.reason));
+        rs.title = vm.reason;
+        b.appendChild(rs);
+      }
       box.append(h, b);
       box.onclick = () => { select(vm.name); box.remove(); };
       $('#toasts').appendChild(box);
@@ -1702,7 +1831,7 @@
 
     function notify(list, worst) {
       if (!cfg.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
-      const title = worst === 'red' ? `🔴 土石流警報 ×${list.length}` : `🟡 黃燈警示 ×${list.length}`;
+      const title = worst === 'red' ? `土石流警報 ${list.length} 站` : `黃燈警示 ${list.length} 站`;
       try { new Notification(title, { body: list.slice(0, 5).map(v => v.name).join('、'), tag: 'dfm-alert' }); } catch (e) { }
     }
 
@@ -1823,7 +1952,10 @@
       cx: 0, cy: 0, zoom: 1,
       width: 600, height: 600,
       dragging: false, dragX: 0, dragY: 0, dragCx: 0, dragCy: 0,
-      markerEls: new Map()
+      markerEls: new Map(),
+      svgLabels: [],
+      svgLabelMetrics: new Map(),
+      svgLabelRaf: 0
     };
 
     function showFallbackPill(msg, allowRetry) {
@@ -2145,6 +2277,7 @@
         mapState.cx = mapState.dragCx - dx;
         mapState.cy = mapState.dragCy - dy;
         applyMapViewBox();
+        scheduleSvgLabelLayout();
       });
       const endDrag = () => { mapState.dragging = false; svg.classList.remove('dragging'); };
       svg.addEventListener('pointerup', endDrag);
@@ -2224,6 +2357,7 @@
       }
       mapState.zoom = Math.max(0.5, Math.min(18, mapState.zoom * factor));
       applyMapViewBox();
+      applySvgLabelLayout();
     }
 
     function shouldShowStationLabel(vm, selected, dead, zoom) {
@@ -2295,11 +2429,100 @@
       }
     }
 
+    function scheduleSvgLabelLayout() {
+      if (mapState.svgLabelRaf) return;
+      mapState.svgLabelRaf = requestAnimationFrame(() => {
+        mapState.svgLabelRaf = 0;
+        applySvgLabelLayout();
+      });
+    }
+
+    function applySvgLabelLayout() {
+      if (!mapState.svg || !mapState.svgLabels.length) return;
+      const z = mapState.zoom || 1;
+      const fs = 11 / z;
+      const sw = 3 / z;
+      const gap = 6 / z;
+      const w = mapState.width || 600;
+      const h = mapState.height || 600;
+      const vx0 = mapState.cx - (w / z) / 2;
+      const vy0 = mapState.cy - (h / z) / 2;
+      const rScale = Math.pow(z, 0.35);
+
+      const candidates = [];
+      for (const item of mapState.svgLabels) {
+        const r = item.rBase / rScale;
+        if (item.circle) item.circle.setAttribute('r', r.toFixed(2));
+        if (item.pulses) {
+          const pr = (r * 1.15).toFixed(2);
+          for (const p of item.pulses) p.setAttribute('r', pr);
+        }
+        const t = item.textEl;
+        if (!t) continue;
+        const allowed = S.showLabels && (
+          item.selected || item.alert === 'red' || item.alert === 'yellow' ||
+          (item.dead && z >= 1.8) || z >= 2.5
+        );
+        if (!allowed) {
+          t.style.display = 'none';
+          continue;
+        }
+        t.setAttribute('font-size', fs.toFixed(3));
+        t.setAttribute('stroke-width', sw.toFixed(3));
+        t.setAttribute('y', (-(r + gap)).toFixed(3));
+        t.style.display = '';
+
+        let m = mapState.svgLabelMetrics.get(item.shortName);
+        if (!m) {
+          const br = t.getBoundingClientRect();
+          if (br.width > 0 && br.height > 0) {
+            m = { w: br.width, h: br.height };
+            mapState.svgLabelMetrics.set(item.shortName, m);
+          } else {
+            m = { w: item.shortName.length * 11.5, h: 14 };
+          }
+        }
+
+        const sx = (item.x - vx0) * z;
+        const sy = (item.y - (r + gap) - vy0) * z;
+        const left = sx - m.w / 2;
+        const right = sx + m.w / 2;
+        const bottom = sy;
+        const top = sy - m.h;
+
+        if (right < 0 || left > w || bottom < 0 || top > h) {
+          t.style.display = 'none';
+          continue;
+        }
+        candidates.push({ t, left: left - 3, right: right + 3, top: top - 2, bottom: bottom + 2, priority: item.priority });
+      }
+
+      // Highest priority wins: selected (5) > red (4) > yellow (3) > offline/fail (2) > green (1).
+      candidates.sort((a, b) => b.priority - a.priority);
+      const kept = [];
+      for (const c of candidates) {
+        let hit = false;
+        for (const k of kept) {
+          if (c.left < k.right && c.right > k.left && c.top < k.bottom && c.bottom > k.top) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit) {
+          c.t.style.display = 'none';
+        } else {
+          c.t.style.display = '';
+          kept.push(c);
+        }
+      }
+    }
+
     function updateMapSvg() {
       if (!mapState.gMarkers) return;
       const g = mapState.gMarkers;
       g.textContent = '';
       mapState.markerEls.clear();
+      mapState.svgLabels = [];
 
       const colors = { red: '#ff6b6d', yellow: '#fbbf24', green: '#4ade80', unknown: '#9aa8bc' };
       const dark = cfg.theme === 'dark';
@@ -2314,17 +2537,23 @@
         const [x, y] = projXY(m.lon, m.lat);
         const dead = vm.link === 'nodata' || vm.link === 'fail';
         const selected = S.selected === vm.name;
+        const priority = selected ? 5 : vm.alert === 'red' ? 4 : vm.alert === 'yellow' ? 3 : dead ? 2 : 1;
         const fill = dead ? colors.unknown : (colors[vm.alert] || colors.unknown);
-        const r = (vm.alert === 'red' ? 9 : vm.alert === 'yellow' ? 7.5 : dead ? 6.5 : 5.5) / Math.pow(mapState.zoom, 0.35);
+        const rBase = vm.alert === 'red' ? 9 : vm.alert === 'yellow' ? 7.5 : dead ? 6.5 : 5.5;
+        const r = rBase / Math.pow(mapState.zoom, 0.35);
 
         const grp = svgEl('g', { class: 'map-marker', transform: `translate(${x.toFixed(2)},${y.toFixed(2)})` });
         const title = svgEl('title');
         title.textContent = `${vm.name}｜${ALERT_TW[vm.alert]}｜${formatClasses(vm)}`;
         grp.appendChild(title);
 
+        const pulses = [];
         if (vm.alert === 'red' && vm.redLive && !vm.acked && !vm.cleared) {
-          grp.appendChild(svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse' }));
-          grp.appendChild(svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse p2' }));
+          const p1 = svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse' });
+          const p2 = svgEl('circle', { r: (r * 1.15).toFixed(2), class: 'map-pulse p2' });
+          grp.appendChild(p1);
+          grp.appendChild(p2);
+          pulses.push(p1, p2);
         }
 
         const c = svgEl('circle', {
@@ -2337,23 +2566,25 @@
         if (dead) c.setAttribute('stroke-dasharray', '3,2');
         grp.appendChild(c);
 
-        const showLabel = S.showLabels && (selected || vm.alert === 'red' || vm.alert === 'yellow' || (dead && mapState.zoom >= 1.8));
-        if (showLabel) {
-          const shortName = vm.name.length > 9 ? vm.name.slice(0, 9) + '…' : vm.name;
-          const t = svgEl('text', {
-            y: (-(r + 6)).toFixed(2),
-            'text-anchor': 'middle',
-            fill: dark ? '#f8fafc' : '#0f172a',
-            stroke: dark ? 'rgba(11,14,19,.92)' : 'rgba(255,255,255,.95)'
-          });
-          t.textContent = shortName;
-          grp.appendChild(t);
-        }
+        const shortName = vm.name.length > 9 ? vm.name.slice(0, 9) + '…' : vm.name;
+        const t = svgEl('text', {
+          y: (-(r + 6 / mapState.zoom)).toFixed(3),
+          'font-size': (11 / mapState.zoom).toFixed(3),
+          'stroke-width': (3 / mapState.zoom).toFixed(3),
+          'text-anchor': 'middle',
+          fill: dark ? '#f8fafc' : '#0f172a',
+          stroke: dark ? 'rgba(11,14,19,.92)' : 'rgba(255,255,255,.95)'
+        });
+        t.textContent = shortName;
+        t.style.display = 'none';
+        grp.appendChild(t);
 
         grp.addEventListener('click', e => { e.stopPropagation(); select(vm.name); });
         g.appendChild(grp);
         mapState.markerEls.set(vm.name, grp);
+        mapState.svgLabels.push({ x, y, rBase, circle: c, pulses, textEl: t, shortName, selected, alert: vm.alert, dead, priority });
       }
+      applySvgLabelLayout();
     }
 
     function updateMap() {
@@ -2456,7 +2687,7 @@
       // The demo marker has to survive every re-render: the tab title is what
       // a bookmark and a shared-link preview show.
       document.title = (DEMO ? '【展示版】' : '')
-        + (c.red ? `🔴 ${c.red} ` : c.yellow ? `🟡 ${c.yellow} ` : '')
+        + (c.red ? `紅燈 ${c.red}｜` : c.yellow ? `黃燈 ${c.yellow}｜` : '')
         + '土石流監測值班台';
     }
 
@@ -2499,8 +2730,8 @@
       // server" is the viewer's problem; "the detector is not running" is the
       // system's, and only the second one means nothing is being watched.
       let banner = $('#offline-banner');
-      const msg = fails >= 3 ? '⚠ 無法連線到監測伺服器，畫面資料可能已過期'
-        : S.systemDown ? `⚠ 全部測站停止回報 — 偵測程式可能未運行（最新影像 ${freshest == null ? '無' : fmtAge(freshest)}）`
+      const msg = fails >= 3 ? '無法連線到監測伺服器，畫面資料可能已過期'
+        : S.systemDown ? `全部測站停止回報 — 偵測程式可能未運行（最新影像 ${freshest == null ? '無' : fmtAge(freshest)}）`
           : null;
       if (msg) {
         if (!banner) {
@@ -2508,7 +2739,10 @@
           banner.id = 'offline-banner';
           document.body.appendChild(banner);
         }
-        if (banner.textContent !== msg) banner.textContent = msg;
+        if (banner.dataset.msg !== msg) {
+          banner.dataset.msg = msg;
+          setIconText(banner, 'warning', msg);
+        }
       } else if (banner) banner.remove();
     }
 
@@ -2532,11 +2766,11 @@
     const isRed = v => v.alert === 'red' && !v.cleared;
     const isFaulty = v => v.link === 'nodata' || v.link === 'fail';
     const SECTIONS = [
-      { id: 'red', title: '🔴 紅燈警報', cls: 's-red', test: v => isRed(v) && v.redLive },
-      { id: 'redheld', title: '🔴 紅燈鎖定中', cls: 's-red', test: v => isRed(v) && !v.redLive },
-      { id: 'offline', title: '⚫ 測站異常', cls: 's-offline', test: v => !isRed(v) && isFaulty(v) },
-      { id: 'yellow', title: '🟡 黃燈警示', cls: 's-yellow', test: v => !isRed(v) && !isFaulty(v) && v.alert === 'yellow' },
-      { id: 'green', title: '🟢 正常回報', cls: 's-green', test: v => !isRed(v) && !isFaulty(v) && v.alert !== 'yellow' }
+      { id: 'red', title: '紅燈警報', icon: 'alert-tri', cls: 's-red', test: v => isRed(v) && v.redLive },
+      { id: 'redheld', title: '紅燈鎖定中', icon: 'alert-tri', cls: 's-red', test: v => isRed(v) && !v.redLive },
+      { id: 'offline', title: '測站異常', icon: 'status-x', cls: 's-offline', test: v => !isRed(v) && isFaulty(v) },
+      { id: 'yellow', title: '黃燈警示', icon: 'alert-diamond', cls: 's-yellow', test: v => !isRed(v) && !isFaulty(v) && v.alert === 'yellow' },
+      { id: 'green', title: '正常回報', icon: 'status-circle', cls: 's-green', test: v => !isRed(v) && !isFaulty(v) && v.alert !== 'yellow' }
     ];
     const collapsed = new Set(readLS(LS + '.collapsed', ['green']));
     const rowCache = new Map();
@@ -2562,7 +2796,14 @@
         if (!items.length) continue;
 
         const head = el('div', 'sec-head ' + sec.cls);
-        head.append(el('span', 'caret', '▾'), el('span', null, sec.title), el('span', 'n', items.length));
+        const caret = el('span', 'caret');
+        caret.appendChild(icon('chevron-down'));
+        const lbl = el('span');
+        lbl.style.display = 'inline-flex';
+        lbl.style.alignItems = 'center';
+        lbl.style.gap = '.35rem';
+        lbl.append(icon(sec.icon), document.createTextNode(sec.title));
+        head.append(caret, lbl, el('span', 'n', items.length));
         if (isShut) head.classList.add('collapsed');
         head.onclick = () => {
           if (forced) return;      // red stays open while it has anything in it
@@ -2588,8 +2829,7 @@
       }
 
       if (!shown && !list.length) {
-        const e = el('div', 'empty');
-        e.append(el('span', 'big', '✅'), document.createTextNode(q ? '沒有符合搜尋條件的攝影機' : '目前沒有需要注意的站點'));
+        const e = el('div', 'empty', q ? '沒有符合搜尋條件的攝影機' : '目前沒有需要注意的站點');
         box.appendChild(e);
       }
       $('#q-count').textContent = list.length + ' / ' + S.view.length;
@@ -2609,11 +2849,12 @@
         row = el('div', 'q-row');
         row.innerHTML =
           '<div class="q-bar"></div>' +
-          '<div class="q-thumb"><div class="ph">📷</div><img alt="" loading="lazy"></div>' +
+          '<div class="q-thumb"><div class="ph"></div><img alt="" loading="lazy"></div>' +
           '<div class="q-main"><div class="q-name"></div><div class="q-meta"></div><div class="q-cls"></div><div class="q-reason"></div></div>' +
           '<div class="q-right"></div>';
         row._img = row.querySelector('img');
         row._ph = row.querySelector('.ph');
+        row._ph.appendChild(icon('camera'));
         row._name = row.querySelector('.q-name');
         row._meta = row.querySelector('.q-meta');
         row._cls = row.querySelector('.q-cls');
@@ -2621,7 +2862,7 @@
         row._right = row.querySelector('.q-right');
         row._name.textContent = vm.name;
         row._img.onload = () => { row._ph.style.display = 'none'; };
-        row._img.onerror = () => { row._ph.style.display = ''; row._ph.textContent = '⚠'; };
+        row._img.onerror = () => { row._ph.style.display = ''; row._ph.textContent = ''; row._ph.appendChild(icon('warning')); };
         row.onclick = () => select(vm.name);
         rowCache.set(vm.name, row);
       }
@@ -2629,17 +2870,23 @@
       row.className = 'q-row a-' + vm.alert + (S.selected === vm.name ? ' sel' : '');
       row._meta.textContent = `${vm.meta.county}${vm.meta.district}`;
       row._cls.textContent = formatClasses(vm);
-      if (vm.reason) { row._reason.textContent = '⚠ ' + vm.reason; row._reason.style.display = ''; }
-      else row._reason.style.display = 'none';
+      if (vm.reason) {
+        setIconText(row._reason, 'warning', formatReason(vm.reason));
+        row._reason.title = vm.reason;
+        row._reason.style.display = '';
+      } else {
+        row._reason.title = '';
+        row._reason.style.display = 'none';
+      }
 
       const latest = vm.images[vm.images.length - 1];
       const src = latest ? (cfg.raw ? latest.raw : latest.annotated) : '';
       if (src && row._img.getAttribute('src') !== src) row._img.src = src;
-      if (!src) { row._img.removeAttribute('src'); row._ph.style.display = ''; row._ph.textContent = '📷'; }
+      if (!src) { row._img.removeAttribute('src'); row._ph.style.display = ''; row._ph.textContent = ''; row._ph.appendChild(icon('camera')); }
 
       row._right.textContent = '';
       const b = el('span', 'badge ' + (vm.alert === 'unknown' ? 'gray' : vm.alert));
-      b.append(el('span', null, ALERT_ICON[vm.alert]), el('span', null, vm.alert.toUpperCase()));
+      b.append(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'), el('span', null, ALERT_BADGE_TW[vm.alert] || vm.alert));
       row._right.appendChild(b);
 
       // A held red says when its event happened. Without that, this morning's
@@ -2648,8 +2895,11 @@
         row._right.appendChild(el('span', 'badge gray', '鎖定中 ' + fmtClock(vm.redSince).slice(0, 5)));
       }
       if (vm.link !== 'live') row._right.appendChild(el('span', 'badge gray', LINK_TW[vm.link]));
-      if (vm.cleared) row._right.appendChild(el('span', 'badge ack', '✓ 已解除'));
-      else if (vm.acked) row._right.appendChild(el('span', 'badge ack', '✓ 已確認'));
+      if (vm.cleared) {
+        const cb = el('span', 'badge ack'); setIconText(cb, 'ban', '已解除'); row._right.appendChild(cb);
+      } else if (vm.acked) {
+        const ab = el('span', 'badge ack'); setIconText(ab, 'check', '已確認'); row._right.appendChild(ab);
+      }
 
       const age = el('span', 'q-age' + (vm.link === 'nodata' || vm.link === 'fail' ? ' offline' : vm.link === 'slow' ? ' stale' : ''), fmtAge(vm.ageSec));
       if (vm.ts) age.title = '更新時間：' + fmtFullTs(vm.ts);
@@ -2675,19 +2925,23 @@
         const ackBadge = el('span', 'ev-ack');
         if (vm && vm.cleared) {
           ackBadge.className = 'ev-ack badge ack';
-          ackBadge.textContent = '⊘ 已解除' + (vm.ackRec?.by ? `（${vm.ackRec.by}）` : '');
+          setIconText(ackBadge, 'ban', '已解除' + (vm.ackRec?.by ? `（${vm.ackRec.by}）` : ''));
         } else if (vm && vm.acked) {
           ackBadge.className = 'ev-ack badge ack';
-          ackBadge.textContent = '✓ 已確認' + (vm.ackRec?.by ? `（${vm.ackRec.by}）` : '');
+          setIconText(ackBadge, 'check', '已確認' + (vm.ackRec?.by ? `（${vm.ackRec.by}）` : ''));
         } else if (ev.kind === 'alert' && (ev.level === 'red' || ev.level === 'yellow')) {
           ackBadge.className = 'ev-ack badge ' + (ev.level === 'red' ? 'unack' : 'yellow');
           ackBadge.textContent = '未確認';
         }
+        const evIco = el('span', 'arrow');
+        evIco.appendChild(icon(ALERT_ICON_NAME[ev.level] || 'status-x'));
+        const evMsg = el('span', 'ev-msg', ev.msg);
+        if (ev.reasonCode) evMsg.title = ev.reasonCode;
         row.append(
           el('span', 'ev-t', fmtClock(ev.ts)),
-          el('span', 'arrow', ALERT_ICON[ev.level] || '·'),
+          evIco,
           el('span', 'ev-cam', ev.cam),
-          el('span', 'ev-msg', ev.msg),
+          evMsg,
           ackBadge
         );
         row.onclick = () => select(ev.cam);
@@ -2722,8 +2976,8 @@
       if (!vm) {
         if (detailBuilt !== null) {
           box.textContent = '';
-          const e = el('div', 'empty'); e.style.marginTop = '4rem';
-          e.append(el('span', 'big', '👈'), document.createTextNode('從左側佇列或地圖選擇一台攝影機'));
+          const e = el('div', 'empty', '從警報佇列或地圖選擇一台攝影機');
+          e.style.marginTop = '4rem';
           box.appendChild(e);
           detailBuilt = null;
         }
@@ -2760,8 +3014,8 @@
         '<div class="f-empty hidden" id="d-empty">尚無影像</div>' +
         '<span class="badge f-lv" id="d-flv"></span>' +
         '<div class="f-stamp" id="d-stamp">—</div>' +
-        '<button class="f-nav prev" id="d-prev">‹</button>' +
-        '<button class="f-nav next" id="d-next">›</button>';
+        '<button class="f-nav prev" id="d-prev" aria-label="上一張影像"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-left"/></svg></button>' +
+        '<button class="f-nav next" id="d-next" aria-label="下一張影像"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>';
       box.appendChild(frame);
 
       const ctrl = el('div', 'f-ctrl');
@@ -2785,10 +3039,12 @@
       s1.appendChild(bars);
       box.appendChild(s1);
 
-      // Session trend
+      // Trend chart
       const s2 = el('div', 'sec');
       const t2 = el('div', 'sec-title');
-      t2.append(el('span', null, '本次連線趨勢（像素占比）'), el('span', 'spacer'), el('span', null, ''));
+      const t2Title = el('span', null, DEMO ? '示範趨勢（像素占比，近 90 分鐘）' : '歷史趨勢（像素占比，近 24 小時）');
+      t2Title.id = 'd-chart-title';
+      t2.append(t2Title, el('span', 'spacer'), el('span', null, ''));
       s2.appendChild(t2);
       const cb = el('div', 'chart-box');
       cb.innerHTML = '<canvas id="d-chart"></canvas>';
@@ -2813,27 +3069,32 @@
 
       // Actions
       const acts = el('div', 'd-actions');
-      const bAck = el('button', 'act primary', '✓ 確認警報');
+      const bAck = el('button', 'act primary');
       bAck.id = 'd-ack';
+      setIconText(bAck, 'check', '確認警報');
       bAck.onclick = () => {
         const cur = S.viewByName.get(S.selected);
         if (!cur) return;
         if (cur.acked || cur.cleared) sendAck(cur, 'unack');   // undo needs no reason
         else openAckSheet(cur, 'ack');
       };
-      const bClear = el('button', 'act danger hidden', '⊘ 解除鎖定');
+      const bClear = el('button', 'act danger hidden');
       bClear.id = 'd-clear';
+      setIconText(bClear, 'ban', '解除鎖定');
       bClear.title = '僅解除本板面的呈現，不會解除偵測程式的 24 小時鎖定';
       bClear.onclick = () => {
         const cur = S.viewByName.get(S.selected);
         if (cur) openAckSheet(cur, 'clear_red');
       };
-      const bLoc = el('button', 'act', '📍 地圖定位');
+      const bLoc = el('button', 'act');
+      setIconText(bLoc, 'pin', '地圖定位');
       bLoc.onclick = () => flyTo(S.selected, 14);
-      const bSrc = el('button', 'act', '🔗 原始站台');
+      const bSrc = el('button', 'act');
+      setIconText(bSrc, 'link', '原始站台');
       bSrc.onclick = () => { const m = S.byName.get(S.selected); if (m && m.src) window.open(m.src, '_blank', 'noopener'); };
-      const bRaw = el('button', 'act', cfg.raw ? '🖼 顯示標註' : '🖼 顯示原始');
+      const bRaw = el('button', 'act');
       bRaw.id = 'd-raw';
+      setIconText(bRaw, 'image', cfg.raw ? '顯示標註' : '顯示原始');
       bRaw.onclick = () => { cfg.raw = !cfg.raw; saveCfg(); syncControls(); renderAll(); };
       acts.append(bAck, bClear, bLoc, bSrc, bRaw);
       box.appendChild(acts);
@@ -2849,7 +3110,9 @@
       const st = $('#d-status');
       if (!st) return;
       st.className = 'd-status a-' + vm.alert;
-      st.querySelector('.s-icon').textContent = ALERT_ICON[vm.alert];
+      const sIcon = st.querySelector('.s-icon');
+      sIcon.textContent = '';
+      sIcon.appendChild(icon(ALERT_ICON_NAME[vm.alert] || 'status-x'));
 
       let title = ALERT_TW[vm.alert];
       if (vm.alert === 'red') title += vm.redLive ? '（現正發生）' : '（鎖定中）';
@@ -2857,25 +3120,34 @@
       else if (vm.acked) title += '・已確認';
       st.querySelector('.s-lv').textContent = title;
 
-      const sub = [];
+      const sSub = st.querySelector('.s-sub');
+      sSub.textContent = '';
+      const subParts = [];
       // For a red alert the event time matters more than the frame time.
       if (vm.alert === 'red' && vm.redSince) {
-        sub.push(`事件於 ${vm.redSince.toLocaleString('zh-TW', { hour12: false })}（${fmtAge(vm.redAgeSec)}）`);
-        if (vm.holdUntil) sub.push(`鎖定至 ${vm.holdUntil.toLocaleString('zh-TW', { hour12: false })}`);
+        subParts.push({ text: `事件於 ${vm.redSince.toLocaleString('zh-TW', { hour12: false })}（${fmtAge(vm.redAgeSec)}）` });
+        if (vm.holdUntil) subParts.push({ text: `鎖定至 ${vm.holdUntil.toLocaleString('zh-TW', { hour12: false })}` });
       }
-      sub.push(vm.link === 'live' ? `影像更新於 ${fmtAge(vm.ageSec)}` : `${LINK_TW[vm.link]}・最後回報 ${fmtAge(vm.ageSec)}`);
-      if (vm.reason) sub.push(vm.reason);
-      if (vm.overlap) sub.push('濁水與清水區域重疊');
+      subParts.push({ text: vm.link === 'live' ? `影像更新於 ${fmtAge(vm.ageSec)}` : `${LINK_TW[vm.link]}・最後回報 ${fmtAge(vm.ageSec)}` });
+      if (vm.reason) subParts.push({ text: formatReason(vm.reason), title: vm.reason });
+      if (vm.overlap && vm.reason !== 'muddy_vs_clear_overlap') subParts.push({ text: '濁水與清水區域重疊' });
       if (vm.ackRec) {
-        sub.push(`${vm.ackRec.action === 'clear_red' ? '解除' : '確認'}：${vm.ackRec.by}・${REASON_TW[vm.ackRec.reason] || vm.ackRec.reason}` +
-          (vm.ackRec.reasonText ? `（${vm.ackRec.reasonText}）` : ''));
+        subParts.push({
+          text: `${vm.ackRec.action === 'clear_red' ? '解除' : '確認'}：${vm.ackRec.by}・${REASON_TW[vm.ackRec.reason] || vm.ackRec.reason}` +
+            (vm.ackRec.reasonText ? `（${vm.ackRec.reasonText}）` : '')
+        });
       }
-      st.querySelector('.s-sub').textContent = sub.join('｜');
+      subParts.forEach((part, idx) => {
+        if (idx > 0) sSub.appendChild(document.createTextNode('｜'));
+        const sp = el('span', null, part.text);
+        if (part.title) sp.title = part.title;
+        sSub.appendChild(sp);
+      });
 
       const ackBtn = $('#d-ack');
       if (ackBtn) {
         const handled = vm.acked || vm.cleared;
-        ackBtn.textContent = handled ? '↺ 取消處置' : '✓ 確認警報';
+        setIconText(ackBtn, handled ? 'reset' : 'check', handled ? '取消處置' : '確認警報');
         ackBtn.className = 'act ' + (handled ? '' : 'primary');
         ackBtn.disabled = vm.alert !== 'red' && vm.alert !== 'yellow' && !handled;
         ackBtn.style.opacity = ackBtn.disabled ? .45 : '';
@@ -2883,7 +3155,7 @@
       const clrBtn = $('#d-clear');
       if (clrBtn) clrBtn.classList.toggle('hidden', !(vm.alert === 'red' && !vm.redLive && !vm.cleared));
       const rawBtn = $('#d-raw');
-      if (rawBtn) rawBtn.textContent = cfg.raw ? '🖼 顯示標註' : '🖼 顯示原始';
+      if (rawBtn) setIconText(rawBtn, 'image', cfg.raw ? '顯示標註' : '顯示原始');
 
       // Frame sequence
       S.frame.seq = vm.images;
@@ -2914,7 +3186,7 @@
           ['最後判讀時間', vm.ts ? vm.ts.toLocaleString('zh-TW', { hour12: false }) : '—'],
           ['回報節奏', vm.beat ? `每 ${vm.beat} 秒` : '樣本不足'],
           ['連線狀態', LINK_TW[vm.link] + (vm.feedFailing ? '（偵測端回報抓取失敗）' : '')],
-          ['近 24 小時樣本', String((S.series.get(vm.name) || []).length)]
+          [DEMO ? '示範樣本' : '近 24 小時樣本', String((S.series.get(vm.name) || []).length)]
         ];
         for (const [k, v] of rows) { kv.append(el('dt', null, k), el('dd', null, v)); }
       }
@@ -2945,11 +3217,11 @@
       $('#d-stamp').textContent = f.label + (cfg.raw ? '　原始' : '　AI 標註');
       const lv = $('#d-flv');
       lv.className = 'badge f-lv ' + (f.alert === 'unknown' ? 'gray' : f.alert);
-      lv.textContent = (ALERT_ICON[f.alert] || '') + ' ' + f.alert.toUpperCase();
+      setIconText(lv, ALERT_ICON_NAME[f.alert] || 'status-x', ALERT_BADGE_TW[f.alert] || f.alert);
     }
 
     function stepFrame(d) { S.frame.playing = false; syncPlayBtn(); showFrame(S.frame.idx + d); }
-    function syncPlayBtn() { $('#btn-play').textContent = S.frame.playing ? '⏸ 暫停' : '▶ 播放'; }
+    function syncPlayBtn() { setIconText($('#btn-play'), S.frame.playing ? 'pause' : 'play', S.frame.playing ? '暫停' : '播放'); }
 
     /* ==========================================================
        8b. Acknowledgement
@@ -2962,8 +3234,10 @@
       $('#ack-title').textContent = action === 'clear_red' ? '解除紅燈鎖定' : '確認警報';
       const cam = $('#ack-cam');
       cam.textContent = '';
+      const lvSpan = el('span', 'lv');
+      setIconText(lvSpan, ALERT_ICON_NAME[vm.alert] || 'status-x', ALERT_TW[vm.alert]);
       cam.append(
-        el('span', 'lv', `${ALERT_ICON[vm.alert]} ${ALERT_TW[vm.alert]}`),
+        lvSpan,
         document.createTextNode(`　${vm.name}　${vm.meta.county}${vm.meta.district}`)
       );
 
@@ -3162,8 +3436,7 @@
       grid.textContent = '';
       for (const vm of list) grid.appendChild(wallTile(vm));
       if (!list.length) {
-        const e = el('div', 'empty'); e.style.gridColumn = '1 / -1';
-        e.append(el('span', 'big', '🔍'), document.createTextNode('沒有符合條件的攝影機'));
+        const e = el('div', 'empty', '沒有符合條件的攝影機'); e.style.gridColumn = '1 / -1';
         grid.appendChild(e);
       }
     }
@@ -3173,10 +3446,11 @@
       if (!t) {
         t = el('div', 'tile');
         t.innerHTML =
-          '<div class="tile-img"><img alt="" loading="lazy"><div class="ph">📷 無影像</div>' +
+          '<div class="tile-img"><img alt="" loading="lazy"><div class="ph"></div>' +
           '<span class="badge t-lv"></span><span class="t-age"></span></div>' +
           '<div class="tile-cap"><div class="tile-name"></div><div class="tile-sub"></div></div>';
         t._img = t.querySelector('img'); t._ph = t.querySelector('.ph');
+        setIconText(t._ph, 'camera', '無影像');
         t._lv = t.querySelector('.t-lv'); t._age = t.querySelector('.t-age');
         t._nm = t.querySelector('.tile-name'); t._sub = t.querySelector('.tile-sub');
         t._nm.textContent = vm.name;
@@ -3191,7 +3465,7 @@
       if (src && t._img.getAttribute('src') !== src) t._img.src = src;
       if (!src) { t._img.removeAttribute('src'); t._ph.style.display = ''; }
       t._lv.className = 'badge t-lv ' + (vm.alert === 'unknown' ? 'gray' : vm.alert);
-      t._lv.textContent = ALERT_ICON[vm.alert] + ' ' + vm.alert.toUpperCase();
+      setIconText(t._lv, ALERT_ICON_NAME[vm.alert] || 'status-x', ALERT_BADGE_TW[vm.alert] || vm.alert);
       t._age.textContent = fmtAge(vm.ageSec);
       t._sub.textContent = `${vm.meta.county}${vm.meta.district} · ${formatClasses(vm)}` + (vm.link !== 'live' ? ` · ${LINK_TW[vm.link]}` : '');
       return t;
@@ -3255,7 +3529,8 @@
       $('#in-stale').value = cfg.slowMult;
       $('#in-offline').value = cfg.deadMult;
       $('#in-poll').value = cfg.pollSec;
-      $('#btn-sound').textContent = cfg.sound ? '🔔' : '🔕';
+      $('#btn-sound').textContent = '';
+      $('#btn-sound').appendChild(icon(cfg.sound ? 'bell' : 'bell-off'));
       $('#btn-sound').classList.toggle('on', cfg.sound);
       $('#btn-abnormal').classList.toggle('on', cfg.abnormalOnly);
       $('#w-abnormal').classList.toggle('on', cfg.abnormalOnly);
@@ -3332,7 +3607,9 @@
       // Feed
       $('#btn-feed').onclick = () => {
         const f = $('#feed'); f.classList.toggle('collapsed');
-        $('#btn-feed').textContent = f.classList.contains('collapsed') ? '▴' : '▾';
+        const bf = $('#btn-feed');
+        bf.textContent = '';
+        bf.appendChild(icon(f.classList.contains('collapsed') ? 'chevron-up' : 'chevron-down'));
         setTimeout(() => map.updateSize(), 60);
       };
       $('#btn-clear-ev').onclick = () => {
@@ -3340,8 +3617,7 @@
         feedRendered = '';
         const b = $('#feed-body');
         b.textContent = '';
-        const e = el('div', 'empty'); e.style.padding = '1rem';
-        e.append(el('span', 'big', '🕓'), document.createTextNode('事件已清除'));
+        const e = el('div', 'empty', '事件已清除'); e.style.padding = '1rem';
         b.appendChild(e);
         $('#ev-count').textContent = '0';
       };
@@ -3486,8 +3762,8 @@
         await loadCameras();
       } catch (e) {
         $('#queue').innerHTML = DEMO
-          ? '<div class="empty"><span class="big">⚠</span>無法載入展示資料<br>demo/demo-data.json 讀取失敗</div>'
-          : '<div class="empty"><span class="big">⚠</span>無法載入 cctv.json<br>請確認伺服器已啟動（python server.py）</div>';
+          ? '<div class="empty">無法載入展示資料<br>demo/demo-data.json 讀取失敗</div>'
+          : '<div class="empty">無法載入 cctv.json<br>請確認伺服器已啟動（python server.py）</div>';
         console.error(e);
         return;
       }
