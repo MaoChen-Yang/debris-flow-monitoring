@@ -553,6 +553,8 @@ def test_trend_chart_error_retry_late_response_and_downsample(console_page):
     page.locator("#d-chart-retry").click()
     page.wait_for_selector("#d-chart-err.hidden", state="attached")
     assert metrics_state["calls_c1"] >= 2
+    # The overlay hides as soon as the retry starts; let the reply land first.
+    page.wait_for_function("cam => S.seriesState.get(cam + '|24')?.state === 'ok'", arg=c1)
 
     # 1b) Re-selecting a failed station retries automatically
     calls_before_reselect = metrics_state["calls_c1"]
