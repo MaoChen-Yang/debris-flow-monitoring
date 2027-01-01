@@ -38,6 +38,21 @@ from selenium.common.exceptions    import (
 )
 from urllib.parse import quote, urljoin
 from pathlib import Path
+from alert_logic import (
+    IOU_TH_ROCK,
+    MOVE_CONSEC,
+    BASE_CONF,
+    MIN_PROP,
+    HOLD_RED_SEC,
+    MIN_YELLOW_SEC,
+    YELLOW_CLEAR_SEC,
+    AlertObservation,
+    AlertState,
+    RockTrackingState,
+    evaluate_alert,
+    iou_box,
+    update_rock_tracking,
+)
 
 # TLS verification is on by default. Only an explicit DETECTOR_TLS_VERIFY=0
 # (for CCTV sources with broken certificates) turns it off, and only then do
@@ -165,7 +180,7 @@ ap.add_argument('--base-url',    default=os.getenv('BASE_URL', 'http://127.0.0.1
 ap.add_argument('--history-keep-sec', type=float, default=30.0, help='history 保留秒數（預設 30）')
 ap.add_argument('--history-max',      type=int,   default=40,   help='history 最大張數（預設 40）')
 
-args = ap.parse_args()
+args = ap.parse_args() if __name__ == '__main__' else ap.parse_args([])
 
 # ================== 參數與常數 ================== #
 CONF_THRES     = float(args.conf)
@@ -192,16 +207,7 @@ INTERVAL_RED    = max(0.2, float(args.interval_red))    if args.interval_red    
 HISTORY_KEEP_SEC = float(args.history_keep_sec)
 HISTORY_MAX      = int(args.history_max)
 
-# ── 追蹤與配對（rock）──────────────────────
-IOU_TH_ROCK        = 0.30
-MOVE_CONSEC        = 3
-# ── 判定門檻 ─────────────────────────────
-BASE_CONF          = 0.539   # 基礎信心門檻
-MIN_PROP           = 0.0008  # 最小比例門檻（0.08%）
-# ── 黃/紅燈時間 ─────────────────────────
-HOLD_RED_SEC       = 86400   # 紅燈 hold 1 天
-MIN_YELLOW_SEC     = 8
-YELLOW_CLEAR_SEC   = 90
+# ── 追蹤與配對／判定門檻／黃紅燈時間（已抽至 alert_logic.py）──
 
 # ================== 類別與外觀 ================== #
 LABELS = ['clear_water', 'muddy_water', 'debris_flow', 'large_rock']
@@ -280,9 +286,16 @@ def append_metrics(cam: str, timestamp: str, prop: dict, conf: dict, alert: str,
             w.writerow(row)
 
 # ================== YOLO & HTTP ================== #
-model = YOLO(MODEL_PATH)
-model.conf = CONF_THRES
-model.iou  = IOU_THRES
+model = None
+
+def load_model(model_path: str | None = None, conf: float | None = None, iou: float | None = None):
+    """載入 YOLO 模型權重並套用信心／NMS IoU 門檻（由啟動流程呼叫）。"""
+    global model
+    m = YOLO(MODEL_PATH if model_path is None else model_path)
+    m.conf = CONF_THRES if conf is None else conf
+    m.iou  = IOU_THRES if iou is None else iou
+    model = m
+    return model
 
 session = requests.Session()
 retry = Retry(total=2, backoff_factor=0.5, status_forcelist=[429,500,502,503,504])
@@ -398,13 +411,6 @@ def _keep_under_scan(folder, limit):
     with _storage_lock:
         _storage_state['total'] = total
         _storage_state['checked_ts'] = time.time()
-
-def iou_box(a,b):
-    xA, yA = max(a[0],b[0]), max(a[1],b[1])
-    xB, yB = min(a[2],b[2]), min(a[3],b[3])
-    inter  = max(0,xB-xA) * max(0,yB-yA)
-    areaA  = (a[2]-a[0])*(a[3]-a[1]); areaB = (b[2]-b[0])*(b[3]-b[1])
-    return inter/(areaA+areaB-inter+1e-6)
 
 def log_frame_summary(cam_name, res, frame_idx=None, frame_ms=None):
     names_src = getattr(res, 'names', None) or model.names
@@ -749,15 +755,14 @@ def detect_once(cam, url, driver: webdriver.Chrome) -> bool:
             overlap_mc = bool((masks_now['muddy_water'] & masks_now['clear_water']).any())
 
         # ---- Rock 追蹤 ----
-        rock_moved = False
         dq = prev_rock_boxes[cam]
-        if dq and rocks_now:
-            for pb in dq[-1]:
-                if max(iou_box(pb, rb) for rb in rocks_now) < IOU_TH_ROCK:
-                    rock_moved = True
-                    break
-        prev_move_cnt[cam] = prev_move_cnt[cam] + 1 if rock_moved else 0
-        rock_moved = prev_move_cnt[cam] >= MOVE_CONSEC
+        rock_state = RockTrackingState(
+            history=tuple(tuple(tuple(b) for b in frame_boxes) for frame_boxes in dq),
+            move_count=prev_move_cnt[cam],
+        )
+        rock_result = update_rock_tracking(rock_state, rocks_now)
+        prev_move_cnt[cam] = rock_result.state.move_count
+        rock_moved = rock_result.rock_moved
         dq.append(rocks_now)
         if len(dq) > MOVE_CONSEC:
             dq.popleft()
@@ -765,65 +770,53 @@ def detect_once(cam, url, driver: webdriver.Chrome) -> bool:
         # ---- 燈號邏輯 ----
         now = time.time()
         cur, exp = alert_state[cam]
-
-        def present(lbl):
-            return (prop_now[lbl] >= MIN_PROP) or (conf_now[lbl] >= BASE_CONF)
-
-        has_clear  = present('clear_water')
-        has_muddy  = present('muddy_water')
-        has_debris = present('debris_flow')
-
         prev_alert = cur
-        red_reason = ''; yellow_reason = ''
+        prev_red_since = red_since_ts.get(cam, 0.0)
+        prev_red_reason = (
+            (camera_status.get(cam, {}).get('redReason') or red_reason_map.get(cam, ''))
+            if (cur == 'red' and now < exp)
+            else red_reason_map.get(cam, '')
+        )
+        prev_yellow_since = yellow_since_ts.get(cam, 0.0)
+        prev_last_muddy = last_muddy_seen_ts.get(cam, 0.0)
 
-        if cur == 'red' and now < exp:
-            alert = 'red'
-            red_reason = camera_status.get(cam, {}).get('redReason') or red_reason_map.get(cam, '')
-            # 鎖定期間補回起始時間。exp 就是 start + HOLD_RED_SEC，所以這是精確
-            # 反推而非估計；沒有它，重啟後回復的紅燈會永遠說不出事件何時發生。
-            if not red_since_ts.get(cam):
-                red_since_ts[cam] = exp - HOLD_RED_SEC
-        else:
-            base = 'green' if (has_clear or (not has_muddy and not has_debris)) else 'yellow'
+        decision = evaluate_alert(
+            AlertState(
+                level=cur,
+                expire_ts=exp,
+                red_since_ts=prev_red_since,
+                red_reason=prev_red_reason,
+                yellow_since_ts=prev_yellow_since,
+                last_muddy_seen_ts=prev_last_muddy,
+            ),
+            AlertObservation(
+                prop=prop_now,
+                conf=conf_now,
+                overlap_mc=overlap_mc,
+                rock_moved=rock_moved,
+            ),
+            now,
+        )
 
-            if has_muddy and has_clear:
-                if overlap_mc:
-                    base = 'green' if conf_now['clear_water'] >= conf_now['muddy_water'] else 'yellow'
-                else:
-                    base = 'green' if prop_now['clear_water'] >= prop_now['muddy_water'] else 'yellow'
+        alert = decision.alert
+        red_reason = decision.red_reason
+        yellow_reason = decision.yellow_reason
+        new_state = decision.state
 
-            if cur == 'yellow':
-                if has_muddy:
-                    last_muddy_seen_ts[cam] = now
-                if (not has_muddy and has_clear) or (not has_muddy and (now - last_muddy_seen_ts[cam] > YELLOW_CLEAR_SEC)):
-                    base = 'green'
-
-            # ★ 刻意的去彈跳（debounce）：紅燈只從「已經是黃燈」的狀態升上去。
-            #   由綠燈直接偵測到 debris_flow 時，本輪先進黃燈，需連續兩輪才會轉紅。
-            #   目的是避免單一雜訊幀就觸發長達一天（HOLD_RED_SEC）的紅燈鎖定。
-            #   與 MOVE_CONSEC=3、MIN_YELLOW_SEC、YELLOW_CLEAR_SEC 是同一套遲滯設計。
-            #   注意：離線版 debris_offline_inference.py 的 Judge 是「一偵測到就轉紅」，
-            #   兩者判定不同屬已知且刻意的差異，勿逕自改成一致。
-            go_red = (cur == 'yellow') and (has_debris or rock_moved)
-
-            if go_red:
-                alert_state[cam] = ('red', now + HOLD_RED_SEC)
-                red_since_ts[cam] = now
-                alert = 'red'
-                red_reason = 'debris_flow' if has_debris else 'large_rock_move'
+        alert_state[cam] = (new_state.level, new_state.expire_ts)
+        if new_state.level == 'red':
+            if cur != 'red':
+                red_since_ts[cam] = new_state.red_since_ts
                 red_reason_map[cam] = red_reason
-            else:
-                if base == 'yellow' and cur != 'yellow':
-                    yellow_since_ts[cam] = now
-                if base == 'green' and cur == 'yellow' and (now - yellow_since_ts[cam] < MIN_YELLOW_SEC):
-                    base = 'yellow'
-                alert_state[cam] = (base, 0.0)
-                if cur == 'red':
-                    red_since_ts.pop(cam, None)   # 鎖定到期，本次紅燈事件結束
-                    red_reason_map.pop(cam, None)
-                alert = base
-                yellow_reason = ('muddy_vs_clear_overlap' if (base=='yellow' and overlap_mc) else
-                                 'muddy_dominant' if base=='yellow' else '')
+            elif not red_since_ts.get(cam):
+                red_since_ts[cam] = new_state.red_since_ts
+        elif cur == 'red':
+            red_since_ts.pop(cam, None)   # 鎖定到期，本次紅燈事件結束
+            red_reason_map.pop(cam, None)
+        if new_state.yellow_since_ts != prev_yellow_since:
+            yellow_since_ts[cam] = new_state.yellow_since_ts
+        if new_state.last_muddy_seen_ts != prev_last_muddy:
+            last_muddy_seen_ts[cam] = new_state.last_muddy_seen_ts
 
         # ---- OSD ----
         y0 = 60
@@ -1028,6 +1021,7 @@ def worker_normal(cam_items: list):
 
 # ================== main ================== #
 if __name__ == '__main__':
+    load_model()         # 先載入權重，缺失時維持立刻失敗
     load_alert_state()   # 讓 24 小時紅燈鎖定跨重啟存活
 
     with open(CCTV_JSON, encoding='utf-8') as f:

@@ -16,11 +16,12 @@ select = ["E4", "E7", "E9", "F"]
 "yolo11m_seg_detectfromcctv_V3.PY" = ["E401", "E701", "E702", "F401"]
 
 [tool.coverage.run]
-# 僅量測後端 Web API（server.py）；不含判釋端 yolo11m_seg_detectfromcctv_V3.PY
+# 預設僅量測後端 Web API（server.py）；alert_logic.py 於 CI 以獨立步驟啟用 branch coverage 檢查；
+# 仍不含判釋主程式 yolo11m_seg_detectfromcctv_V3.PY
 source = ["server"]
 
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
-# 實測基準約 81.2%（376/463 statements）；設為略低的整數 80 避免無關小波動誤報，不含判釋端
+# server.py 實測基準約 81.2%（376/463 statements）；設為略低的整數 80 避免無關小波動誤報，不含判釋主程式
 fail_under = 80
