@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: Test web server
+    name: Lint and test web server
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -27,17 +27,66 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest httpx
+          pip install -r requirements.txt \
+            ruff==0.17.8 \
+            pytest==9.2.0 \
+            httpx==0.29.0 \
+            pytest-cov==7.1.0
+
+      - name: Lint with ruff (includes .PY detector)
+        run: |
+          ruff --version
+          ruff check --show-files server.py tests yolo11m_seg_detectfromcctv_V3.PY
+          ruff check server.py tests yolo11m_seg_detectfromcctv_V3.PY
 
       - name: Import check
         run: python -c "import server; print(server.app.title)"
 
-      - name: Run unit and smoke tests
-        run: python -m pytest -v tests/test_server.py
+      # Coverage only measures server.py (excludes live detector yolo11m_seg_detectfromcctv_V3.PY)
+      - name: Run unit and smoke tests with coverage
+        run: python -m pytest -v --cov=server --cov-report=term-missing --cov-fail-under=80 tests/test_server.py
+
+  validate-monitoring:
+    name: Validate Prometheus config and rules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Prometheus config and alert rules with promtool
+        run: |
+          PROM_IMAGE=$(awk '/^[[:space:]]*image:[[:space:]]*prom\/prometheus:/ {print $2; exit}' compose.yaml | tr -d '\r')
+          test -n "${PROM_IMAGE}"
+          echo "Using Prometheus image from compose.yaml: ${PROM_IMAGE}"
+          docker run --rm --entrypoint promtool \
+            -v "${PWD}/monitoring:/etc/prometheus:ro" \
+            "${PROM_IMAGE}" check config /etc/prometheus/prometheus.yml
+
+  trivy-fs-scan:
+    name: Trivy filesystem scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Pinned to full commit SHA of v0.36.0 (post-CVE-2026-33634 safe release)
+      # and Trivy CLI v0.77.0 (fixes later Trivy CVEs CVE-2026-54448/55092/63328).
+      - name: Scan repository filesystem (vuln and secret)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
 
   build-and-push:
-    name: Build and push Docker image
-    needs: test
+    name: Build, scan, and push Docker image
+    needs: [test, validate-monitoring, trivy-fs-scan]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -65,6 +114,21 @@ jobs:
           echo "=== / (console) ==="
           curl -fsS -o /tmp/console.html -w "HTTP %{http_code} %{content_type} (%{size_download} bytes)\n" http://127.0.0.1:8000/
           grep -qi "<html" /tmp/console.html
+
+      # Pinned to full commit SHA of v0.36.0 (post-CVE-2026-33634 safe release)
+      # and Trivy CLI v0.77.0 (fixes later Trivy CVEs CVE-2026-54448/55092/63328).
+      - name: Scan built Docker image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: ymc0/debris-flow-monitoring:latest
+          scanners: vuln,secret
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
 
       - name: Log in to Docker Hub
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
