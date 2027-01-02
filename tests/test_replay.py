@@ -39,9 +39,15 @@ def test_bundle_matches_published_images() -> None:
         assert secs == sorted(secs), cam["name"]
         for sec, level in cam["frames"]:
             at = start + timedelta(seconds=sec)
-            expected.add(f"{i:02d}/_{at:%Y%m%d_%H%M%S}_{level}.jpg")
+            expected.add(f"{i:02d}/frame_{at:%Y%m%d_%H%M%S}_{level}.jpg")
     actual = {p.relative_to(REPLAY / "img").as_posix() for p in (REPLAY / "img").rglob("*.jpg")}
     assert actual == expected
+
+
+def test_published_paths_survive_jekyll() -> None:
+    # GitHub Pages silently drops files and folders starting with "_", "." or "#".
+    for p in REPLAY.rglob("*"):
+        assert p.name[0] not in "_.#", p
 
 
 def test_bundle_has_no_camera_urls() -> None:
