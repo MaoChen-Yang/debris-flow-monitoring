@@ -284,6 +284,22 @@
       white-space: nowrap;
       flex: 0 0 auto;
     }
+    .demo-banner-links {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 0 0 auto;
+    }
+    .demo-replay-btn {
+      font: inherit;
+      font-weight: 700;
+      color: var(--strip-bg);
+      background: var(--strip-fg);
+      border: 0;
+      border-radius: 4px;
+      padding: 1px 8px;
+      cursor: pointer;
+    }
 
     /* ============================================================
        Topbar (56px desktop)
@@ -1974,6 +1990,7 @@
       padding: 16px;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr));
+      grid-auto-rows: max-content;   /* .tile clips, so auto rows would squash it */
       gap: 12px;
       align-content: start;
     }
@@ -2785,6 +2802,19 @@
     'use strict';
 
     /* ==========================================================
+       0. Clock
+       Replay mode plays back a recorded run, so "now" is the recording's time.
+       Everything that asks for the current time goes through nowMs(); staleness,
+       the event feed and the chart then need no special cases.
+       ========================================================== */
+    const REPLAY = new URLSearchParams(location.search).get('replay') === '1';
+    let replayClock = null;   // { startMs, endMs, openedAt }
+    function nowMs() {
+      if (!replayClock) return Date.now();
+      return Math.min(replayClock.endMs, replayClock.startMs + Date.now() - replayClock.openedAt);
+    }
+
+    /* ==========================================================
        1. Constants & configuration
        ========================================================== */
     const LABELS = ['clear_water', 'muddy_water', 'debris_flow', 'large_rock'];
@@ -2931,7 +2961,7 @@
       } catch (e) { }
     }
     function isYellowMuted() {
-      return yellowMuteUntil > Date.now();
+      return yellowMuteUntil > nowMs();
     }
     function fmtMmSs(ms) {
       const total = Math.max(0, Math.ceil(ms / 1000));
@@ -2940,7 +2970,7 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
     function muteYellow(ms = YELLOW_MUTE_MS) {
-      yellowMuteUntil = Date.now() + ms;
+      yellowMuteUntil = nowMs() + ms;
       if (yellowMuteTimer) clearTimeout(yellowMuteTimer);
       yellowMuteTimer = setTimeout(() => {
         yellowMuteUntil = 0;
@@ -3090,11 +3120,12 @@
     /* ==========================================================
        3b. Demo mode
        Serves the public showcase from static files, so the page works on
-       GitHub Pages with no backend at all. Everything it shows is invented:
+       GitHub Pages with no backend at all. Everything demo mode shows is invented:
        fictional stations, fictional districts, synthetic frames. Real places
        are never depicted as having a debris flow on a page anyone can reach.
        ========================================================== */
-    const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+    const DEMO = !REPLAY && new URLSearchParams(location.search).get('demo') === '1';
+    const NO_BACKEND = DEMO || REPLAY;   // static hosting: nothing to fetch from or write to
     let demoData = null;
 
     function demoImg(level, raw) {
@@ -3104,7 +3135,7 @@
     // Offsets, not absolute times: a frozen snapshot would read as a board that
     // stopped updating months ago, which is its own kind of misleading.
     function demoStamp(offsetSec) {
-      const d = new Date(Date.now() + offsetSec * 1000);
+      const d = new Date(nowMs() + offsetSec * 1000);
       const p = n => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
     }
@@ -3138,7 +3169,7 @@
         };
         if (s.failOffsetSec != null) {
           failures[name] = {
-            ts: new Date(Date.now() + s.failOffsetSec * 1000).toISOString(),
+            ts: new Date(nowMs() + s.failOffsetSec * 1000).toISOString(),
             event: s.failEvent || 'download_fail'
           };
         }
@@ -3157,7 +3188,7 @@
       const spanMs = Math.max(0.5, hours) * 3600 * 1000;
       const n = 180, step = Math.round(spanMs / n);
       const pts = [];
-      const start = Date.now() - n * step;
+      const start = nowMs() - n * step;
       for (let i = 0; i < n; i++) {
         const near = i / n;                       // ramp toward the current state
         const p = s.proportion || {};
@@ -3176,6 +3207,109 @@
       return pts;
     }
 
+    /* ==========================================================
+       3c. Replay mode
+       A real run of the detector on real cameras, recorded and published as
+       static files (built by tools/build_replay.py). Times and places are the
+       true ones, so the banner and every image say it is not an official alert.
+       ========================================================== */
+    const REPLAY_LEAD_MS = 3 * 60 * 1000;   // open with some history already on screen
+    let replayData = null;
+
+    async function loadReplay() {
+      const d = await fetchJSON(['./replay/replay.json']);
+      const start = parseTs(d.start), end = parseTs(d.end);
+      if (!start || !end || !Array.isArray(d.cameras)) throw new Error('Invalid replay bundle');
+      replayData = d;
+      replayData.startMs = start.getTime();
+      replayClock = { startMs: start.getTime() + REPLAY_LEAD_MS, endMs: end.getTime(), openedAt: Date.now() };
+      setText($('#replay-when'), `${d.start.slice(0, 16)}–${d.end.slice(11, 16)} 的真實執行紀錄，不代表目前狀況`);
+    }
+
+    function replayRowsUntilNow(cam) {
+      const sec = (nowMs() - replayData.startMs) / 1000;
+      return cam.rows.filter(r => r[0] <= sec);
+    }
+
+    function buildReplayStatus() {
+      const named = vals => Object.fromEntries(replayData.labels.map((k, i) => [k, vals[i]]));
+      const stampOf = sec => fmtFullTs(new Date(replayData.startMs + sec * 1000));
+      const status = {};
+      replayData.cameras.forEach((cam, i) => {
+        const row = replayRowsUntilNow(cam).pop();
+        if (!row) return;
+        const [sec, alert, reportInterval, prop, conf, yellowReason, redReason, overlap, redSince, redHoldUntil] = row;
+        const dir = `./replay/img/${String(i).padStart(2, '0')}/`;
+        const history = cam.frames.filter(f => f[0] <= sec).slice(-5)
+          .map(([at, level]) => `${dir}_${stampOf(at).replace(/[-:]/g, '').replace(' ', '_')}_${level}.jpg`);
+        status[cam.name] = {
+          alert, reportInterval, yellowReason, redReason, redSince, redHoldUntil, history,
+          timestamp: stampOf(sec),
+          imageUrl: history[history.length - 1] || '',
+          proportion: named(prop), confidence: named(conf), overlap_muddy_clear: !!overlap
+        };
+      });
+      return status;
+    }
+
+    function chartTitle(hours) {
+      if (REPLAY) return '判釋趨勢（錄影期間）';
+      return (DEMO ? '示範趨勢' : '歷史趨勢') + `（近 ${formatHoursLabel(hours)}）`;
+    }
+
+    function replaySeries(name) {
+      const cam = replayData.cameras.find(c => c.name === name);
+      if (!cam) return [];
+      const named = vals => Object.fromEntries(replayData.labels.map((k, i) => [k, vals[i]]));
+      return replayRowsUntilNow(cam).map(r => ({
+        t: replayData.startMs + r[0] * 1000, alert: r[1], prop: named(r[3]), conf: named(r[4])
+      }));
+    }
+
+    function replayEnded() {
+      return !!replayClock && nowMs() >= replayClock.endMs;
+    }
+
+    function renderReplayEnd() {
+      if (!replayEnded() || !$('#replay-again').classList.contains('hidden')) return;
+      $('#replay-again').classList.remove('hidden');
+      renderConn();
+    }
+
+    // An all-green board opens on an empty-looking page; start on the camera
+    // where the model sees the most.
+    function replayOpeningCamera() {
+      const score = v => Math.max(0, ...Object.values(v.conf));
+      const best = S.view.filter(v => v.raw).sort((a, b) => a.rank - b.rank || score(b) - score(a))[0];
+      return best ? best.name : null;
+    }
+
+    function bannerLink(text, href, external) {
+      const a = el('a', 'demo-repo-link', text);
+      a.href = safeUrl(href);
+      if (external) { a.target = '_blank'; a.rel = 'noopener'; }
+      return a;
+    }
+
+    function showReplayBanner() {
+      const b = el('div', 'demo-banner');
+      b.setAttribute('role', 'note');
+      const main = el('div', 'demo-banner-main');
+      const when = el('span', 'demo-banner-note', '載入中');
+      when.id = 'replay-when';
+      main.append(el('strong', null, '錄影回放 · 非官方警報'), when);
+      const again = el('button', 'demo-replay-btn hidden', '回放結束，重新播放');
+      again.id = 'replay-again';
+      again.type = 'button';
+      again.onclick = () => location.reload();
+      const links = el('div', 'demo-banner-links');
+      links.append(again,
+        bannerLink('資料來源', './replay/source.html'),
+        bannerLink('虛構展示版', './console.html?demo=1'));
+      b.append(main, links);
+      document.body.insertBefore(b, document.body.firstChild);
+    }
+
     function showDemoBanner() {
       const b = el('div', 'demo-banner');
       b.setAttribute('role', 'note');
@@ -3184,11 +3318,12 @@
         el('strong', null, '展示資料 · 非即時監測'),
         el('span', 'demo-banner-note', '測站名稱、位置與影像皆為虛構，僅供介面展示')
       );
-      const repoLink = el('a', 'demo-repo-link', '原始碼');
-      repoLink.href = safeUrl('https://github.com/MaoChen-Yang/debris-flow-monitoring');
-      repoLink.target = '_blank';
-      repoLink.rel = 'noopener';
-      b.append(main, repoLink);
+      const links = el('div', 'demo-banner-links');
+      links.append(
+        // Absolute: the recording ships with GitHub Pages, not with the Docker image.
+        bannerLink('真實執行回放', 'https://maochen-yang.github.io/debris-flow-monitoring/web_gis/console.html?replay=1', true),
+        bannerLink('原始碼', 'https://github.com/MaoChen-Yang/debris-flow-monitoring', true));
+      b.append(main, links);
       document.body.insertBefore(b, document.body.firstChild);
     }
 
@@ -3470,7 +3605,7 @@
         for (const p of paths) {
           if (ctrl.signal.aborted) break;
           try {
-            const url = p + (p.includes('?') ? '&' : '?') + '_t=' + Date.now();
+            const url = p + (p.includes('?') ? '&' : '?') + '_t=' + nowMs();
             const r = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return await r.json();
@@ -3490,6 +3625,14 @@
     }
 
     async function loadCameras() {
+      if (REPLAY) {
+        await loadReplay();
+        S.byName = new Map(replayData.cameras.map(c => [c.name, {
+          name: c.name, county: c.county, district: c.district,
+          place: c.place, src: '', lon: c.lon, lat: c.lat
+        }]));
+        return;
+      }
       if (DEMO) {
         demoData = await fetchJSON(['./demo/demo-data.json', 'demo/demo-data.json']);
         S.byName = new Map();
@@ -3579,7 +3722,7 @@
     function scheduleNextPoll(delayMs) {
       if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
       const d = Math.max(1000, delayMs);
-      pollRetryAt = Date.now() + d;
+      pollRetryAt = nowMs() + d;
       if (S.conn) S.conn.retryAt = pollRetryAt;
       pollTimer = setTimeout(() => {
         pollTimer = null;
@@ -3604,19 +3747,19 @@
 
       pollPromise = (async () => {
         try {
-          if (DEMO) {
-            const d = buildDemoStatus();
+          if (NO_BACKEND) {
+            const d = REPLAY ? { status: buildReplayStatus(), failures: {} } : buildDemoStatus();
             const parsed = parseStatusPayload(d.status);
             S.status = parsed.data;
             S.failures = d.failures;
             S.pollFails = 0;
-            S.lastGood = new Date();
+            S.lastGood = new Date(nowMs());
             S.srcStatus.status = { ok: true, err: null, rejected: parsed.rejected, lastGood: S.lastGood };
             S.srcStatus.events = { ok: true, err: null, rejected: 0, lastGood: S.lastGood };
             S.srcStatus.acks = { ok: true, err: null, rejected: 0, lastGood: S.lastGood };
-            if (!serverEventsLoaded) {
+            if (DEMO && !serverEventsLoaded) {
               mergeServerEvents(demoData.events.map(e => ({
-                ts: new Date(Date.now() + e.offsetSec * 1000).toISOString(),
+                ts: new Date(nowMs() + e.offsetSec * 1000).toISOString(),
                 camera: e.camera, prev: e.prev, curr: e.curr,
                 yellowReason: e.yellowReason, redReason: e.redReason
               })));
@@ -3634,7 +3777,7 @@
             fetchJSONWithTimeout(['/api/acks']).then(parseAcks)
           ]);
 
-          const nowDate = new Date();
+          const nowDate = new Date(nowMs());
 
           if (statusRes.status === 'fulfilled') {
             S.status = statusRes.value.data;
@@ -3683,7 +3826,7 @@
           renderAll();
           // Keep an open station's trend current without redrawing on every poll.
           const trend = S.selected && S.seriesState.get(seriesKey(S.selected, S.chartHours));
-          if (S.srcStatus.status.ok && trend && trend.state === 'ok' && Date.now() - trend.at >= SERIES_TTL_MS) {
+          if (S.srcStatus.status.ok && trend && trend.state === 'ok' && nowMs() - trend.at >= SERIES_TTL_MS) {
             loadSeries(S.selected, S.chartHours);
           }
         } catch (e) {
@@ -3750,7 +3893,7 @@
     function derive() {
       // While offline, freeze reference time at lastGood so stations keep their
       // last known ages and lights instead of falsely flipping to no-data.
-      const now = (!S.srcStatus.status.ok && S.lastGood) ? S.lastGood.getTime() : Date.now();
+      const now = (!S.srcStatus.status.ok && S.lastGood) ? S.lastGood.getTime() : nowMs();
       const out = [];
       let silent = 0;
 
@@ -3862,8 +4005,8 @@
       const key = seriesKey(name, h);
       S.activeSeriesKey = key;
 
-      if (DEMO) {
-        const pts = demoSeries(name, h);
+      if (NO_BACKEND) {
+        const pts = REPLAY ? replaySeries(name) : demoSeries(name, h);
         S.seriesState.set(key, { state: 'ok', points: pts, error: '', seq: ++seriesReqSeq });
         if (S.selected === name && S.chartHours === h) {
           S.series.set(name, pts);
@@ -3875,7 +4018,7 @@
 
       const prev = S.seriesState.get(key);
       if (prev && prev.state === 'loading') return;
-      if (!force && prev && prev.state === 'ok' && Date.now() - prev.at < SERIES_TTL_MS) {
+      if (!force && prev && prev.state === 'ok' && nowMs() - prev.at < SERIES_TTL_MS) {
         if (S.selected === name && S.chartHours === h) {
           S.series.set(name, prev.points);
           const vm = S.viewByName.get(name);
@@ -3896,7 +4039,7 @@
         const parsed = parseMetrics(raw);
         const cur = S.seriesState.get(key);
         if (!cur || reqSeq >= cur.seq) {
-          S.seriesState.set(key, { state: 'ok', points: parsed.data, error: '', seq: reqSeq, at: Date.now() });
+          S.seriesState.set(key, { state: 'ok', points: parsed.data, error: '', seq: reqSeq, at: nowMs() });
         }
         if (S.selected === name && S.chartHours === h && S.activeSeriesKey === key) {
           S.series.set(name, parsed.data);
@@ -3998,7 +4141,7 @@
       const muteBtn = $('#storm-mute-btn');
       if (muteBtn) {
         if (isYellowMuted()) {
-          setText(muteBtn, `恢復黃燈音效（剩 ${fmtMmSs(yellowMuteUntil - Date.now())}）`);
+          setText(muteBtn, `恢復黃燈音效（剩 ${fmtMmSs(yellowMuteUntil - nowMs())}）`);
         } else {
           setText(muteBtn, '靜音黃燈 10 分鐘');
         }
@@ -4052,7 +4195,7 @@
 
     function detectTransitions(view) {
       const first = !transitionsInitialized;
-      const now = Date.now();
+      const now = nowMs();
       const redEscalations = [];
       const yellowEscalations = [];
 
@@ -4206,7 +4349,7 @@
     }
 
     function reconcileActiveAlerts() {
-      const now = Date.now();
+      const now = nowMs();
       let changed = false;
       for (const [key, entry] of S.activeAlerts) {
         const vm = S.viewByName.get(entry.cam);
@@ -4419,20 +4562,20 @@
 
       const mutedSession = isSoundMutedSession();
       const yMuted = isYellowMuted();
-      const showMutedLbl = !DEMO && ((!cfg.sound && mutedSession) || (cfg.sound && yMuted));
+      const showMutedLbl = !NO_BACKEND && ((!cfg.sound && mutedSession) || (cfg.sound && yMuted));
       if (mutedLbl) {
         mutedLbl.classList.toggle('hidden', !showMutedLbl);
         if (!cfg.sound && mutedSession) setText(mutedLbl, '靜音');
-        else if (cfg.sound && yMuted) setText(mutedLbl, `黃燈 ${fmtMmSs(yellowMuteUntil - Date.now())}`);
+        else if (cfg.sound && yMuted) setText(mutedLbl, `黃燈 ${fmtMmSs(yellowMuteUntil - nowMs())}`);
       }
       if (btnSound) {
         btnSound.classList.toggle('muted-labeled', showMutedLbl);
         setAttr(btnSound, 'title', (cfg.sound && yMuted)
-          ? `黃燈靜音中（剩 ${fmtMmSs(yellowMuteUntil - Date.now())}，紅燈仍會響）`
+          ? `黃燈靜音中（剩 ${fmtMmSs(yellowMuteUntil - nowMs())}，紅燈仍會響）`
           : '警報音效 (M)');
       }
 
-      if (DEMO) {
+      if (NO_BACKEND) {
         bar.classList.add('hidden');
         return;
       }
@@ -4458,7 +4601,7 @@
         btnMute.classList.add('hidden');
         bar.classList.remove('hidden');
       } else if (yMuted) {
-        setText(msg, `黃燈音效已靜音（剩 ${fmtMmSs(yellowMuteUntil - Date.now())}，紅燈仍會響）`);
+        setText(msg, `黃燈音效已靜音（剩 ${fmtMmSs(yellowMuteUntil - nowMs())}，紅燈仍會響）`);
         setText(btnEnable, '恢復黃燈音效');
         btnMute.classList.add('hidden');
         bar.classList.remove('hidden');
@@ -5680,7 +5823,7 @@
       setAttr(redPill, 'data-hot', S.view.some(v => v.alert === 'red' && v.redLive && !v.acked && !v.cleared) ? '1' : '0');
       // The demo marker has to survive every re-render: the tab title is what
       // a bookmark and a shared-link preview show.
-      const nextTitle = (DEMO ? '【展示版】' : '')
+      const nextTitle = (DEMO ? '【展示版】' : REPLAY ? '【錄影回放】' : '')
         + (c.red ? `紅燈 ${c.red}｜` : c.yellow ? `黃燈 ${c.yellow}｜` : '')
         + '土石流監測值班台';
       if (document.title !== nextTitle) document.title = nextTitle;
@@ -5696,7 +5839,7 @@
       if (pollInFlight) {
         setText(cdEl, '重試中…');
       } else if (pollRetryAt != null) {
-        const secs = Math.max(0, Math.ceil((pollRetryAt - Date.now()) / 1000));
+        const secs = Math.max(0, Math.ceil((pollRetryAt - nowMs()) / 1000));
         setText(cdEl, `${secs} 秒後重試`);
       } else {
         setText(cdEl, '');
@@ -5713,7 +5856,8 @@
       const connLabel = kind === 'offline' ? '連線中斷'
         : kind === 'stale' ? '資料過期'
           : kind === 'degraded' ? '部分異常'
-            : '連線正常';
+            : REPLAY ? (replayEnded() ? '回放結束' : '回放中')
+              : '連線正常';
       setClass(conn, connClass);
       setAttr(conn, 'data-state', kind);
 
@@ -5796,7 +5940,7 @@
       { id: 'yellow', title: '黃燈', icon: 'alert-diamond', cls: 's-yellow', test: v => !isRed(v) && !isFaulty(v) && v.alert === 'yellow' },
       { id: 'green', title: '正常', icon: 'status-circle', cls: 's-green', test: v => !isRed(v) && !isFaulty(v) && v.alert !== 'yellow' }
     ];
-    const collapsed = new Set(readLS(LS + '.collapsed', ['green']));
+    const collapsed = new Set(REPLAY ? [] : readLS(LS + '.collapsed', ['green']));
     const rowCache = new Map();
     const secHeadCache = new Map();
     let queueEmptyEl = null;
@@ -6210,7 +6354,7 @@
       // Section 1: CCTV 16:9 image + playback + annotated/raw toggle
       const sImg = el('section', 'd-sec');
       const imgHead = el('div', 'sec-title');
-      imgHead.append(el('span', null, '現場影像'), el('span', 'sec-note', DEMO ? '合成示意畫面' : '定時擷取'));
+      imgHead.append(el('span', null, '現場影像'), el('span', 'sec-note', DEMO ? '合成示意畫面' : REPLAY ? '錄影畫面' : '定時擷取'));
       const frame = el('div', 'frame');
       frame.innerHTML =
         '<img id="d-img" alt="偵測影像">' +
@@ -6226,6 +6370,7 @@
       fTime.id = 'd-frame-time';
       const imgSeg = el('div', 'seg');
       imgSeg.id = 'd-img-toggle';
+      if (REPLAY) imgSeg.classList.add('hidden');
       imgSeg.setAttribute('role', 'group');
       imgSeg.setAttribute('aria-label', '影像模式');
       const bAnn = el('button', !cfg.raw ? 'active' : '', '標註');
@@ -6271,10 +6416,11 @@
       // Section 3: Trend chart
       const s2 = el('section', 'd-sec');
       const t2 = el('div', 'sec-title');
-      const t2Title = el('span', null, (DEMO ? '示範趨勢' : '歷史趨勢') + `（近 ${formatHoursLabel(S.chartHours)}）`);
+      const t2Title = el('span', null, chartTitle(S.chartHours));
       t2Title.id = 'd-chart-title';
       const hrSeg = el('div', 'seg chart-hours-seg');
       hrSeg.id = 'chart-hours-seg';
+      if (REPLAY) hrSeg.classList.add('hidden');   // the run is minutes long; windows mean nothing
       hrSeg.setAttribute('role', 'group');
       hrSeg.setAttribute('aria-label', '趨勢圖時間視窗');
       for (const h of CHART_WINDOWS) {
@@ -6290,7 +6436,7 @@
             b.classList.toggle('active', on);
             b.setAttribute('aria-pressed', String(on));
           });
-          setText($('#d-chart-title'), (DEMO ? '示範趨勢' : '歷史趨勢') + `（近 ${formatHoursLabel(h)}）`);
+          setText($('#d-chart-title'), chartTitle(h));
           const cur = S.selected ? S.viewByName.get(S.selected) : null;
           if (cur) {
             loadSeries(cur.name, h, false);
@@ -6407,7 +6553,7 @@
           subParts.push({ text: `事件於 ${fmtShort(vm.redSince)}（${fmtAge(vm.redAgeSec)}）`, title: fmtFullTs(vm.redSince) });
           if (vm.holdUntil) subParts.push({ text: `鎖定至 ${fmtShort(vm.holdUntil)}`, title: fmtFullTs(vm.holdUntil) });
         }
-        subParts.push({ text: vm.link === 'live' ? `影像更新於 ${fmtAge(vm.ageSec)}` : `${LINK_TW[vm.link]}・最後回報 ${fmtAge(vm.ageSec)}` });
+        subParts.push({ text: vm.link === 'live' ? `${REPLAY ? '判釋於' : '影像更新於'} ${fmtAge(vm.ageSec)}` : `${LINK_TW[vm.link]}・最後回報 ${fmtAge(vm.ageSec)}` });
       }
       if (vm.overlap && vm.reason !== 'muddy_vs_clear_overlap') subParts.push({ text: '濁水與清水區域重疊' });
       if (vm.ackRec) {
@@ -6456,7 +6602,7 @@
 
       const fTime = $('#d-frame-time');
       if (fTime) {
-        setText(fTime, vm.ts ? `最新影像 ${fmtClock(vm.ts)}（${fmtAge(vm.ageSec)}）` : '尚無影像時間');
+        setText(fTime, vm.ts ? `${REPLAY ? '最新判釋' : '最新影像'} ${fmtClock(vm.ts)}（${fmtAge(vm.ageSec)}）` : '尚無影像時間');
       }
 
       // Frame sequence
@@ -6494,7 +6640,7 @@
           ['連線狀態', LINK_TW[vm.link] + (vm.feedFailing ? '（偵測端回報抓取失敗）' : '')]
         ];
         for (const [k, v] of rows) { kv.append(el('dt', null, k), el('dd', null, v)); }
-        const sLbl = DEMO ? '示範樣本' : `近 ${formatHoursLabel(S.chartHours)} 樣本`;
+        const sLbl = DEMO ? '示範樣本' : REPLAY ? '錄影期間樣本' : `近 ${formatHoursLabel(S.chartHours)} 樣本`;
         const sVal = String(sEntry ? sEntry.points.length : 0);
         const sDd = el('dd', null, sVal);
         sDd.id = 'd-kv-samples';
@@ -6589,7 +6735,7 @@
       const note = $('#ack-note');
       const okBtn = $('#ack-ok');
       okBtn.textContent = '送出';
-      if (DEMO) {
+      if (NO_BACKEND) {
         note.textContent = '展示版沒有後端，無法寫入處置紀錄。實際部署時，此處會記錄處理人員、原因與時間。';
         note.classList.remove('hidden');
         okBtn.disabled = true;
@@ -6693,14 +6839,14 @@
       } finally {
         if (token === ACK.token) {
           ACK.submitting = false;
-          okBtn.disabled = DEMO;
+          okBtn.disabled = NO_BACKEND;
           okBtn.textContent = '送出';
         }
       }
     }
 
     async function sendAck(vm, action, reason, reasonText) {
-      if (DEMO) return false;   // nothing to write to; the sheet says so
+      if (NO_BACKEND) return false;   // nothing to write to; the sheet says so
       const by = S.operator || $('#ack-by')?.value?.trim() || '';
       if (!by && action === 'unack') {
         // Undo still needs a name: the record is what makes it accountable.
@@ -6737,7 +6883,7 @@
         const a = await fetchJSON(['/api/acks']);
         const parsedAcks = parseAcks(a);
         S.acks = parsedAcks.data;
-        S.srcStatus.acks = { ok: true, err: null, rejected: parsedAcks.rejected, lastGood: new Date() };
+        S.srcStatus.acks = { ok: true, err: null, rejected: parsedAcks.rejected, lastGood: new Date(nowMs()) };
         S.conn = computeConnState();
         derive(); renderAll();
         return true;
@@ -7133,7 +7279,7 @@
       const csv = '﻿' + [head, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       const a = el('a'); a.href = url;
-      a.download = `debris_status_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.csv`;
+      a.download = `debris_status_${new Date(nowMs()).toISOString().slice(0, 16).replace(/[:T]/g, '')}.csv`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
@@ -7447,8 +7593,9 @@
        12. Boot
        ========================================================== */
     function tickClock() {
-      setText($('#clock'), fmtClock(new Date()));
+      setText($('#clock'), fmtClock(new Date(nowMs())));
       updateCountdownDisplay();
+      if (REPLAY) renderReplayEnd();
       if (isYellowMuted()) {
         renderSoundBar();
         if (yellowStorm.active) renderStormStrip();
@@ -7466,6 +7613,12 @@
       else if (qStreams === '1' || qStreams === 'true') cfg.streams = true;
 
       if (DEMO) showDemoBanner();
+      if (REPLAY) {
+        cfg.raw = false;            // only annotated frames are published
+        cfg.abnormalOnly = false;   // a calm run would otherwise open on an empty list
+        $('#sw-raw').closest('.set-row').classList.add('hidden');
+        showReplayBanner();
+      }
       syncControls();
       bindControls();
       syncPlayBtn();
@@ -7477,14 +7630,16 @@
         await loadCameras();
         break;
       } catch (e) {
-        $('#queue').innerHTML = DEMO
+        $('#queue').innerHTML = REPLAY
+          ? '<div class="empty">無法載入回放資料<br>replay/replay.json 讀取失敗</div>'
+          : DEMO
           ? '<div class="empty">無法載入展示資料<br>demo/demo-data.json 讀取失敗</div>'
           : '<div class="empty">無法載入 cctv.json<br>請確認伺服器已啟動（python server.py）</div>';
         console.error(e);
         // Without the station list nothing is being watched, so say so and keep trying.
         S.srcStatus.status.ok = false;
         const waitMs = BACKOFF_SECS[Math.min(fails, BACKOFF_SECS.length - 1)] * 1000;
-        pollRetryAt = Date.now() + waitMs;
+        pollRetryAt = nowMs() + waitMs;
         S.conn = { ...computeConnState(), detail: '測站清單讀不到，目前沒有監看任何測站。' };
         renderConn();
         await new Promise(resolve => {
@@ -7519,7 +7674,7 @@
       renderSoundBar();
 
       // Deep link: console.html?cam=<name>
-      const want = qs.get('cam');
+      const want = qs.get('cam') || (REPLAY && !isMobile() ? replayOpeningCamera() : null);
       if (want && S.byName.has(want)) {
         userInteracted = true;
         const z = qs.get('zoom');

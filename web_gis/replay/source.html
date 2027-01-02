@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>回放資料來源與授權｜土石流監測</title>
+<style>
+body { font: 16px/1.8 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif; max-width: 42em; margin: 0 auto; padding: 32px 16px; color: #1d242c; background: #fff; }
+h1 { font-size: 24px; line-height: 1.4; } h2 { font-size: 18px; margin-top: 2em; } a { color: #0b5cad; }
+@media (prefers-color-scheme: dark) { body { color: #e4e8ec; background: #15191e; } a { color: #7db7f0; } }
+</style>
+</head>
+<body>
+<p><a href="../console.html?replay=1">回到錄影回放</a></p>
+<h1>回放資料來源與授權</h1>
+<p>這段回放是個人研究專案的執行紀錄，不是官方警報，也不代表各測站目前的狀況。防災資訊請以<a href="https://246.ardswc.gov.tw/">土石流及大規模崩塌防災資訊網</a>為準。</p>
+<h2>原始影像與測站資料</h2>
+<p>農業部農村發展及水土保持署 2027 年 土石流觀測站影像</p>
+<p>此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。</p>
+<p>政府資料開放授權條款：<a href="https://data.gov.tw/license">https://data.gov.tw/license</a><br>
+資料集：<a href="https://data.moa.gov.tw/open_detail.aspx?id=111">https://data.moa.gov.tw/open_detail.aspx?id=111</a></p>
+<h2>本專案做了哪些處理</h2>
+<ul>
+<li>以 YOLO11-seg 模型判釋影像，標上偵測框與燈號。模型可能誤判或漏判。</li>
+<li>影像已縮小，並在下方加上來源、擷取時間與「非官方警報」字樣。</li>
+<li>燈號與占比約每 10 秒保留一筆；影像約每兩分鐘保留一張，畫面沒有變化時略過。</li>
+</ul>
+</body>
+</html>
