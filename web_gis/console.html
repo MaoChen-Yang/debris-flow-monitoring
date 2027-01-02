@@ -3241,7 +3241,7 @@
         const [sec, alert, reportInterval, prop, conf, yellowReason, redReason, overlap, redSince, redHoldUntil] = row;
         const dir = `./replay/img/${String(i).padStart(2, '0')}/`;
         const history = cam.frames.filter(f => f[0] <= sec).slice(-5)
-          .map(([at, level]) => `${dir}_${stampOf(at).replace(/[-:]/g, '').replace(' ', '_')}_${level}.jpg`);
+          .map(([at, level]) => `${dir}frame_${stampOf(at).replace(/[-:]/g, '').replace(' ', '_')}_${level}.jpg`);
         status[cam.name] = {
           alert, reportInterval, yellowReason, redReason, redSince, redHoldUntil, history,
           timestamp: stampOf(sec),

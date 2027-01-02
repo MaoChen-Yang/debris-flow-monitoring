@@ -116,7 +116,7 @@ def main() -> None:
                                "digest": hashlib.sha1(raw.read_bytes()).hexdigest()})
         kept = pick_frames(frames, timedelta(seconds=a.image_every))
         for f in kept:
-            base = OUT / "img" / f"{i:02d}" / f"_{f['at']:%Y%m%d_%H%M%S}_{f['level']}"
+            base = OUT / "img" / f"{i:02d}" / f"frame_{f['at']:%Y%m%d_%H%M%S}_{f['level']}"
             stamp(f["path"], base.with_suffix(".jpg"), f["at"], a.width, a.quality, font)
 
         cameras.append({
