@@ -9,6 +9,8 @@
 
 - **線上展示（免安裝）**：https://maochen-yang.github.io/debris-flow-monitoring/
   （使用虛構站點與合成影像，不會將任何真實地點標記為發生土石流）
+- **真實執行回放**：https://maochen-yang.github.io/debris-flow-monitoring/web_gis/console.html?replay=1
+  （2027-01-02 對 63 個公開測站實際執行 10 分鐘的錄影，非即時、非官方警報；[影像來源與授權](web_gis/replay/source.html)：農業部農村發展及水土保持署，政府資料開放授權條款第 1 版）
 
 ![值班監控台展示版截圖（使用虛構示範資料與合成影像）](docs/assets/console-demo.png)
 

@@ -22,6 +22,8 @@
 - **鍵盤操作與快捷鍵**：測站列、分組標題、事件列、影像牆磚與警報提示皆為 `<button>`，可透過 Tab 與 Enter 操作，重繪或重排時保留焦點與捲動位置。快捷鍵：`1`/`2`/`3` 切換模式、`/` 搜尋、`j`/`k` 上下選站、`n` 跳至下一警報、`a` 開啟確認彈窗、`m` 切換音效、`f` 切換全螢幕、`←`/`→` 切換影像。按住 Ctrl／Meta／Alt 時不觸發快捷鍵；彈窗或設定選單開啟時停用全域快捷鍵（Esc 可關閉並還原焦點）。
 - **故障偵測**：結合 `download_fail` 與回報間隔倍數判定；超過 90% 測站同時無回報時改提示為偵測程式未運行。
 - **公開展示版（`?demo=1`）**：由 [index.html](../index.html) 導向 `web_gis/console.html?demo=1`，讀取 [web_gis/demo/demo-data.json](../web_gis/demo/demo-data.json) 與 `saved_images/demo/`，不呼叫任何 `/api/*`。
+- **真實執行回放（`?replay=1`）**：讀取 `web_gis/replay/replay.json` 與 `web_gis/replay/img/`，同樣不呼叫 `/api/*`。頁面時鐘從錄影開始後 3 分鐘起以原速前進，到結尾停住並提供重新播放；失聯判定、事件與趨勢沿用正式模式的邏輯。影像下緣印有「非官方警報」、來源與擷取時間，來源聲明在 [source.html](../web_gis/replay/source.html)。回放檔只隨 GitHub Pages 發布，不放進 Docker 映像。
+- **重錄回放**：執行判釋程式，同時每約 10 秒把 `camera_status.json` 複製成 `<錄影資料夾>/snap/<epoch>.json`，並保留 `saved_images/`；再執行 `python tools/build_replay.py <錄影資料夾> --stations <開放資料集.json> --start "YYYY-MM-DD HH:MM:SS" --commit <判釋程式 commit>`（需要 Pillow）。測站清單使用公開資料集，不使用 `cctv.json`。
 
 ---
 

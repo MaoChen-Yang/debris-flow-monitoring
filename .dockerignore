@@ -26,3 +26,5 @@ __pycache__/
 .vscode/
 .claude/
 chromedriver-win64/
+web_gis/replay/
+tools/
